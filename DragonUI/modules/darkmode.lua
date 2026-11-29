@@ -1374,13 +1374,14 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
         -- button textures. Delay so Blizzard finishes its own vertex color changes first.
         if not DarkModeModule.applied then return end
         if DarkModeModule.borderSweepPending then return end
-        DarkModeModule.borderSweepPending = true
         addon:After(0.05, function()
             DarkModeModule.borderSweepPending = false
             if not DarkModeModule.applied then return end
             local tint = GetTintValues()
             DarkenActionButtonBorders(tint)
         end)
+        -- Set after scheduling so a failed After() can't leave the flag stuck on.
+        DarkModeModule.borderSweepPending = true
 
     elseif event == "PLAYER_REGEN_DISABLED" then
         -- Combat entry: Blizzard calls ActionButton_UpdateUsable for all buttons,

@@ -99,6 +99,7 @@ for _, event in ipairs({ "PLAYER_LOGIN", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANG
 end
 watcher:SetScript("OnEvent", function()
     if pending or not (ownScale or UIScale.IsEnabled()) then return end
-    pending = true
     addon:After(0, SyncNextFrame)
+    -- Set after scheduling so a failed After() can't leave the flag stuck on.
+    pending = true
 end)
