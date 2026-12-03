@@ -224,9 +224,10 @@ events:RegisterEvent("BAG_UPDATE")
 events:SetScript("OnEvent", function()
     local recipes = store()
     if pending or not (recipes and next(recipes)) or not addon:IsModuleEnabled("professions") then return end
-    pending = true
     addon:After(0.3, function()
         pending = false
         refreshTracker()
     end)
+    -- Set after scheduling so a failed After() can't leave the flag stuck on.
+    pending = true
 end)

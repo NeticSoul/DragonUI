@@ -343,8 +343,10 @@ local function SettleCheck()
     local quiet = SETTLE_QUIET - (now - lastActivity)
     if quiet > wait then wait = quiet end
     if wait > 0 and now - settleStart < SETTLE_MAX then
+        addon:After(wait, SettleCheck)
+        -- Set after scheduling so a failed After() can't leave the flag stuck on.
         checkPending = true
-        return addon:After(wait, SettleCheck)
+        return
     end
     settling, worldSettled = false, true
     if settleFull then
@@ -359,8 +361,9 @@ local function BeginSettle(full)
     settling, settleFull, settleStart, lastActivity = true, settleFull or full, GetTime(), GetTime()
     frame:Hide()
     if not checkPending then
-        checkPending = true
         addon:After(SETTLE_MIN, SettleCheck)
+        -- Set after scheduling so a failed After() can't leave the flag stuck on.
+        checkPending = true
     end
 end
 
