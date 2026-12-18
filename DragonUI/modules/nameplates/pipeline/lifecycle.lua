@@ -177,14 +177,17 @@ function NP.lifecycle.SetupPlateHooks(plateData)
         end)
     end
 
-    if plate and plate.HookScript then
-        plate:HookScript("OnShow", function()
+    -- A child's OnShow/OnHide, not HookScript on the plate: hooks share one execution, so ours tainted
+    -- the client's own plate OnHide hook (C_NamePlateManager SetAttribute/SetScale), blocked in combat.
+    if plate then
+        local watcher = CreateFrame("Frame", nil, plate)
+        watcher:SetScript("OnShow", function()
             if NP.config.IsModuleEnabled() and NP.module.applied then
                 local current = CurrentPlateData()
                 if current then NP.lifecycle.OnShowNameplate(current, "plate_show") end
             end
         end)
-        plate:HookScript("OnHide", function()
+        watcher:SetScript("OnHide", function()
             if not NP.module.applied then return end
             local current = CurrentPlateData()
             if current then NP.lifecycle.OnHideNameplate(current, "plate_hide") end
