@@ -261,7 +261,7 @@ local function BuildGeneralSubTab(scroll)
             return GetCVar("nameplateAllowOverlap") == "1"
         end,
         setFunc = function(val)
-            SetCVar("nameplateAllowOverlap", val and "1" or "0")
+            pcall(SetCVar, "nameplateAllowOverlap", val and "1" or "0")
         end,
     })
 

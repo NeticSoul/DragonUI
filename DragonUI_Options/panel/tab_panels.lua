@@ -287,7 +287,7 @@ local function BuildCharacterSubTab(scroll)
     end
 
     local function noDualSpec()
-        return (GetNumTalentGroups and GetNumTalentGroups(false, false) or 1) < 2
+        return ((GetNumSpecGroups and GetNumSpecGroups(false, false)) or (GetNumTalentGroups and GetNumTalentGroups(false, false)) or 1) < 2
     end
 
     for group = 1, 2 do

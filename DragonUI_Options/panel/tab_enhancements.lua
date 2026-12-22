@@ -339,7 +339,7 @@ local function BuildEnhancementsTab(scroll)
         getFunc = function() return GetModuleField("itemlevel", "tooltip_cvar") == true end,
         setFunc = function(val)
             EnsureModuleTable("itemlevel").tooltip_cvar = val
-            SetCVar("showItemLevel", val and 1 or 0)
+            if GetCVar("showItemLevel") ~= nil then pcall(SetCVar, "showItemLevel", val and 1 or 0) end
         end,
         disabled = function() return not IsItemLevelEnabled() end,
         requiresReload = false,

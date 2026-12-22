@@ -10,7 +10,8 @@ local tostring, pairs = tostring, pairs
 
 -- WoW APIs
 local PlaySound = PlaySound
-local GetCursorInfo, ClearCursor, GetSpellName = GetCursorInfo, ClearCursor, GetSpellName
+local GetCursorInfo, ClearCursor = GetCursorInfo, ClearCursor
+local GetSpellName = GetSpellBookItemName or GetSpellName
 local CreateFrame, UIParent = CreateFrame, UIParent
 local _G = _G
 
