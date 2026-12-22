@@ -3,8 +3,11 @@
 local addon = select(2, ...)
 local config, _G = addon.config, _G
 local unpack, format, gsub, hooksecurefunc = unpack, string.format, string.gsub, hooksecurefunc
-local NUM_PET_ACTION_SLOTS, NUM_SHAPESHIFT_SLOTS = NUM_PET_ACTION_SLOTS, NUM_SHAPESHIFT_SLOTS
-local NUM_POSSESS_SLOTS, VEHICLE_MAX_ACTIONBUTTONS = NUM_POSSESS_SLOTS, VEHICLE_MAX_ACTIONBUTTONS
+local NUM_PET_ACTION_SLOTS = NUM_PET_ACTION_SLOTS or 10
+local NUM_SHAPESHIFT_SLOTS = NUM_STANCE_SLOTS or NUM_SHAPESHIFT_SLOTS or 10
+local NUM_POSSESS_SLOTS = NUM_POSSESS_SLOTS or 2
+local VEHICLE_MAX_ACTIONBUTTONS = VEHICLE_MAX_ACTIONBUTTONS or 6
+local STANCE_BUTTON_PREFIX = _G.StanceButton1 and 'StanceButton' or 'ShapeshiftButton' 
 
 -- ============================================================================
 -- BUTTONS MODULE FOR DRAGONUI
@@ -130,7 +133,7 @@ local function IsAdditionalBarHotkeyEnabled(buttonName)
         return true
     end
 
-    if buttonName:match('^ShapeshiftButton%d+$') then
+    if buttonName:match('^StanceButton%d+$') or buttonName:match('^ShapeshiftButton%d+$') then
         return not (additional.stance and additional.stance.show_hotkey == false)
     end
 
@@ -185,8 +188,8 @@ local function NormalizeAdditionalHotkeyVisual(button, hotkey)
     if not IsAdditionalHotkeyTarget(buttonName) then return end
 
     local isMulticast = IsMulticastButton(buttonName)
-    local referenceButton = (isMulticast and _G.ActionButton1) or _G.ShapeshiftButton1
-    local referenceHotkey = (isMulticast and _G.ActionButton1HotKey) or _G.ShapeshiftButton1HotKey
+    local referenceButton = (isMulticast and _G.ActionButton1) or _G.StanceButton1 or _G.ShapeshiftButton1
+    local referenceHotkey = (isMulticast and _G.ActionButton1HotKey) or _G.StanceButton1HotKey or _G.ShapeshiftButton1HotKey
 
     hotkey:ClearAllPoints()
     local _, _, _, xOfs, yOfs = referenceHotkey and referenceHotkey:GetPoint(1)
@@ -379,7 +382,7 @@ local function styleHotkey(button)
     end
 
     local function ResolveButtonHotkeyText()
-        local preferCanonicalBinding = buttonName:match('^ShapeshiftButton%d+$') ~= nil
+        local preferCanonicalBinding = (buttonName:match('^StanceButton%d+$') or buttonName:match('^ShapeshiftButton%d+$')) ~= nil
         local text = hotkey:GetText()
         if not preferCanonicalBinding and text and text ~= '' and (not RANGE_INDICATOR or text ~= RANGE_INDICATOR) then
             return text
@@ -398,7 +401,7 @@ local function styleHotkey(button)
             candidates = {index and ('MULTIACTIONBAR3BUTTON' .. index) or nil}
         elseif buttonName:match('^MultiBarLeftButton%d+$') then
             candidates = {index and ('MULTIACTIONBAR4BUTTON' .. index) or nil}
-        elseif buttonName:match('^ShapeshiftButton%d+$') then
+        elseif buttonName:match('^StanceButton%d+$') or buttonName:match('^ShapeshiftButton%d+$') then
             candidates = {index and ('SHAPESHIFTBUTTON' .. index) or nil}
         elseif buttonName:match('^PetActionButton%d+$') then
             candidates = {
@@ -476,7 +479,7 @@ end
 local function RefreshAdditionalBarHotkeys()
     -- Stance/shapeshift buttons
     for index = 1, NUM_SHAPESHIFT_SLOTS do
-        local button = _G['ShapeshiftButton' .. index]
+        local button = _G[STANCE_BUTTON_PREFIX .. index]
         if button then
             styleHotkey(button)
         end
@@ -1046,7 +1049,7 @@ local function RestoreAllButtons()
     
     -- Restore stance buttons
     for index=1, NUM_SHAPESHIFT_SLOTS do
-        local button = _G['ShapeshiftButton'..index]
+        local button = _G[STANCE_BUTTON_PREFIX..index]
         if button then
             RestoreButtonToOriginal(button)
         end
@@ -1167,7 +1170,7 @@ function addon.RefreshButtons()
     -- buttons_iterator() only walks main/multi bars, so pet/stance/possess/extrabar need their own toggle pass.
     local additionalBars = {
         { prefix = 'PetActionButton', count = NUM_PET_ACTION_SLOTS },
-        { prefix = 'ShapeshiftButton', count = NUM_SHAPESHIFT_SLOTS },
+        { prefix = STANCE_BUTTON_PREFIX, count = NUM_SHAPESHIFT_SLOTS },
         { prefix = 'PossessButton', count = NUM_POSSESS_SLOTS },
         { prefix = 'DragonUI_ExtraBarButton', count = 12 },
     }
@@ -1285,7 +1288,7 @@ end
 local EXTRA_ROW_EXPORTS = {
     StylePossessButtons = { 'PossessButton', NUM_POSSESS_SLOTS, false },
     StylePetButtons = { 'PetActionButton', NUM_PET_ACTION_SLOTS, true },
-    StyleStanceButtons = { 'ShapeshiftButton', NUM_SHAPESHIFT_SLOTS, true },
+    StyleStanceButtons = { STANCE_BUTTON_PREFIX, NUM_SHAPESHIFT_SLOTS, true },
 }
 for exportName, row in pairs(EXTRA_ROW_EXPORTS) do
     addon[exportName] = function()

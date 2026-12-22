@@ -62,10 +62,10 @@ local CreateFrame, UIParent, hooksecurefunc = CreateFrame, UIParent, hooksecuref
 local NUM_SHAPESHIFT_SLOTS = 10
 
 local CLASSES_WITH_FORM_BAR = {
-    DEATHKNIGHT = true, DRUID = true, PALADIN = true, PRIEST = true,
+    DEATHKNIGHT = true, DRUID = true, MONK = true, PALADIN = true, PRIEST = true,
     ROGUE = true, WARLOCK = true, WARRIOR = true,
 }
-local STANCE_VISIBILITY = CLASSES_WITH_FORM_BAR[class] and '[vehicleui] hide; show' or 'hide'
+local STANCE_VISIBILITY = CLASSES_WITH_FORM_BAR[class] and '[vehicleui][overridebar] hide; show' or 'hide'
 local HOLDER_EDGE = 37
 
 -- Module frames (created only when enabled)
@@ -309,7 +309,7 @@ end
 -- ============================================================================
 
 local function FormSlot(index)
-    return _G['ShapeshiftButton' .. index]
+    return _G['StanceButton' .. index] or _G['ShapeshiftButton' .. index]
 end
 
 local function RestyleFormSlots()
@@ -391,7 +391,7 @@ local function positionStanceButtons()
 	if addon.VisibilityFade then
 	    local hoverFrames = { stancebar }
 	    for i = 1, NUM_SHAPESHIFT_SLOTS do
-	        local btn = _G['ShapeshiftButton' .. i]
+	        local btn = FormSlot(i)
 	        if btn then table.insert(hoverFrames, btn) end
 	    end
 	    addon.VisibilityFade.Register("stancebar", stancebar, {
@@ -447,7 +447,8 @@ local STANCE_EVENT_ACTIONS = {
     PLAYER_LOGIN = positionStanceButtons,
     UPDATE_SHAPESHIFT_FORMS = RebuildFormSlots,
     ACTIVE_TALENT_GROUP_CHANGED = RebuildFormSlots,
-    CHARACTER_POINTS_CHANGED = RebuildFormSlots,
+    PLAYER_TALENT_UPDATE = RebuildFormSlots,
+    PLAYER_SPECIALIZATION_CHANGED = RebuildFormSlots,
 }
 
 local function OnEvent(self, event)
@@ -498,9 +499,10 @@ local function ApplyStanceSystem()
         'UPDATE_SHAPESHIFT_USABLE',   -- Druid: fires when entering/leaving water, flyable zones, etc.
         'UPDATE_SHAPESHIFT_COOLDOWN', -- Cooldown changes
         'SPELL_UPDATE_USABLE',        -- General spell usability changes (zone transitions)
-        'ACTIONBAR_UPDATE_USABLE',    -- Action bar usability updates
-        'CHARACTER_POINTS_CHANGED',   -- Talent point changes can add/remove forms.
-        'ACTIVE_TALENT_GROUP_CHANGED',-- Dual spec swap can add/remove forms.
+        'ACTIONBAR_UPDATE_USABLE',       -- Action bar usability updates
+        'PLAYER_TALENT_UPDATE',          -- Talent changes can add/remove forms.
+        'PLAYER_SPECIALIZATION_CHANGED', -- Spec changes can add/remove forms.
+        'ACTIVE_TALENT_GROUP_CHANGED',   -- Dual spec swap can add/remove forms.
     }
     
     for _, eventName in ipairs(events) do
@@ -510,9 +512,10 @@ local function ApplyStanceSystem()
     stancebar:SetScript('OnEvent', OnEvent)
     
     -- Simple hook for Blizzard updates - REGISTER ONLY ONCE
-    if not StanceModule.hooks.ShapeshiftBar_Update then
+    local updateFnName = _G.StanceBar_Update and 'StanceBar_Update' or (_G.ShapeshiftBar_Update and 'ShapeshiftBar_Update' or nil)
+    if updateFnName and not StanceModule.hooks.ShapeshiftBar_Update then
         StanceModule.hooks.ShapeshiftBar_Update = true
-        hooksecurefunc('ShapeshiftBar_Update', function()
+        hooksecurefunc(updateFnName, function()
             if IsModuleEnabled() then
                 refreshStanceButtons()
             end
@@ -630,9 +633,9 @@ local function RestoreStanceSystem()
     
     -- Reset stance button parents to default
     for index=1, NUM_SHAPESHIFT_SLOTS do
-        local button = _G['ShapeshiftButton'..index]
+        local button = FormSlot(index)
         if button then
-            button:SetParent(ShapeshiftBarFrame or UIParent)
+            button:SetParent(StanceBarFrame or ShapeshiftBarFrame or UIParent)
             button:ClearAllPoints()
             -- Don't reset positions here - let Blizzard handle it
         end

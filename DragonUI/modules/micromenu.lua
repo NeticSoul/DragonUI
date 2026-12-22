@@ -77,7 +77,7 @@ local MainMenuBarBackpackButton, HelpMicroButton, KeyRingButton =
 
 local function SyncKeyRingToKeys()
     if not KeyRingButton then return end
-    local wanted = HasKey() and true or false
+    local wanted = (HasKey and HasKey()) and true or false
     local shown = KeyRingButton:IsShown() and true or false
     if wanted ~= shown then
         if wanted then
@@ -100,7 +100,7 @@ end
 -- A nil slot for a button missing at load keeps # at twelve; Professions follows Character, as in Forever.
 local MICRO_BUTTONS = {
     MicroButtonFor("Character"), MicroButtonFor("Profession"), MicroButtonFor("Spellbook"), MicroButtonFor("Talent"),
-    MicroButtonFor("Achievement"), MicroButtonFor("QuestLog"), MicroButtonFor("Socials"),
+    MicroButtonFor("Achievement"), MicroButtonFor("QuestLog"), (MicroButtonFor("Socials") or MicroButtonFor("Guild")),
     MicroButtonFor("LFD"), MicroButtonFor(EIGHTH_STEM), MicroButtonFor(NINTH_STEM),
     MicroButtonFor("MainMenu"), (MicroButtonFor("Help")),
 }
@@ -1553,7 +1553,7 @@ function MainMenuMicroButtonMixin:SetupBagButtons()
     end
 
     if not MicromenuModule.hooks.KeyRingSyncHooks then
-        hooksecurefunc("ToggleKeyRing", SyncKeyRingButton)
+        if _G.ToggleKeyRing then hooksecurefunc("ToggleKeyRing", SyncKeyRingButton) end
         hooksecurefunc("CloseAllBags", function()
             if addon.BagsterModule and addon.BagsterModule.BagsterModule
                 and addon.BagsterModule.BagsterModule.applied
@@ -1990,14 +1990,16 @@ local function layoutMicroButtons(xOffset)
         end
     end
 
-    -- Above MainMenuBarArtFrame (MainMenuBar+1), whose classic art otherwise covers the buttons.
-    menu:SetFrameLevel(MainMenuBar:GetFrameLevel() + 2)
+    -- Above MainMenuBarArtFrame and main bar background art so micro buttons stay clickable/hoverable.
+    menu:EnableMouse(false)
+    menu:SetFrameLevel(math.max(MainMenuBar:GetFrameLevel() + 2, 20))
 
     for i = 1, #MICRO_BUTTONS do
         local button = MICRO_BUTTONS[i]
         if button and not button.dragonUISuppressed then
             local buttonName = button:GetName():gsub('MicroButton', '')
             local name = string.lower(buttonName);
+            if name == 'guild' then name = 'socials' end
 
             CaptureOriginalHandlers(button)
 
@@ -2015,6 +2017,7 @@ local function layoutMicroButtons(xOffset)
             button.SetPoint = addon._noop
             button:SetHitRectInsets(0, 0, 0, 0)
 
+            button:SetFrameLevel(menu:GetFrameLevel() + 2)
             button:EnableMouse(true)
             button:Show()
 
@@ -2451,9 +2454,12 @@ function addon.RefreshBags()
 end
 
 local function ApplyLFGFrameStyle()
-    MiniMapLFGFrameIcon:SetScale(1.5)
-    MiniMapLFGFrameBorder:SetTexture(nil)
-    MiniMapLFGFrame.eye.texture:SetTexture(addon._dir .. 'Micromenu\\uigroupfinderflipbookeye.tga')
+    if not MiniMapLFGFrame then return end
+    if MiniMapLFGFrameIcon then MiniMapLFGFrameIcon:SetScale(1.5) end
+    if MiniMapLFGFrameBorder then MiniMapLFGFrameBorder:SetTexture(nil) end
+    if MiniMapLFGFrame.eye and MiniMapLFGFrame.eye.texture then
+        MiniMapLFGFrame.eye.texture:SetTexture(addon._dir .. 'Micromenu\\uigroupfinderflipbookeye.tga')
+    end
 end
 
 local function ReanchorLFDStatus()
@@ -2478,7 +2484,7 @@ local function ApplyMicromenuSystem()
 
     _G.DragonUI_BagButtonBar = CreateFrame('Frame', 'DragonUI_BagButtonBar', UIParent);
     bagsBar = _G.DragonUI_BagButtonBar;
-    KeyRingButton:SetParent(_G.CharacterBag3Slot);
+    if KeyRingButton and _G.CharacterBag3Slot then KeyRingButton:SetParent(_G.CharacterBag3Slot) end
 
     local foldToggle = addon.BagsToggle
         or CreateFrame("CheckButton", "DragonUI_BagsToggle", MainMenuBarBackpackButton)
@@ -2523,7 +2529,7 @@ local function ApplyMicromenuSystem()
     addon.ReanchorLFDSearchStatus = ReanchorLFDStatus
 
     ReanchorLFDStatus()
-    if not MicromenuModule.hooks.LFDSearchStatus_Update then
+    if not MicromenuModule.hooks.LFDSearchStatus_Update and _G.LFDSearchStatus_Update then
         hooksecurefunc("LFDSearchStatus_Update", ReanchorLFDStatus)
         MicromenuModule.hooks.LFDSearchStatus_Update = true
     end
@@ -2557,7 +2563,7 @@ local function ApplyMicromenuSystem()
 
         ScheduleBagSlotIconRefreshes()
 
-        if KeyRingButton and HasKey() then
+        if KeyRingButton and HasKey and HasKey() then
             KeyRingButton:Show()
         end
 
@@ -2621,7 +2627,7 @@ local function ApplyMicromenuSystem()
     end
 
     -- Setup all hooks
-    if not MicromenuModule.hooks.MiniMapLFG_UpdateIsShown then
+    if not MicromenuModule.hooks.MiniMapLFG_UpdateIsShown and _G.MiniMapLFG_UpdateIsShown then
         MicromenuModule.hooks.MiniMapLFG_UpdateIsShown = true
         hooksecurefunc('MiniMapLFG_UpdateIsShown', function()
             if IsModuleEnabled() then

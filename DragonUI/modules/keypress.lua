@@ -39,7 +39,7 @@ for word in gmatch("actionbar action pet multispell spell item macro cancelaura 
 end
 
 local CLICK_FAMILIES = {
-    SHAPESHIFTBUTTON = "ShapeshiftButton",
+    SHAPESHIFTBUTTON = _G.StanceButton1 and "StanceButton" or "ShapeshiftButton",
     BONUSACTIONBUTTON = "PetActionButton",
 }
 for bar, family in ipairs({ "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarRightButton",
@@ -141,7 +141,7 @@ local function CurrentSlotButton(slot)
         or (ourVehicle and ourVehicle:IsVisible())
     -- Only the flash goes to our bar's button; the click still fires from ActionButtonN on the vehicle page.
     if vehicleShown and slot <= (VEHICLE_MAX_ACTIONBUTTONS or 6) then
-        return _G["VehicleMenuBarActionButton" .. slot]
+        return _G["VehicleMenuBarActionButton" .. slot] or _G["OverrideActionBarButton" .. slot]
     elseif bonus and bonus:IsProtected() and bonus:IsShown() then
         return _G["BonusActionButton" .. slot]
     end

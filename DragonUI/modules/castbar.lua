@@ -3030,12 +3030,17 @@ end
 local function OnEvent(self, event, unit, ...)
     if event == 'COMBAT_LOG_EVENT_UNFILTERED' then
         if (...) == "SPELL_INTERRUPT" then
-            local _, sourceGUID, sourceName, _, fifth = ...
-            -- Some 3.3.5 cores insert raid flags after each flags field, shifting dest and spell args.
-            if type(fifth) == "number" then
-                OnInterruptLogged(sourceGUID, sourceName, (select(6, ...)), (select(14, ...)))
+            -- 5.4.8 (4.2+): arg2 of ... is hideCaster (boolean), shifting source/dest/spell args.
+            if type(select(2, ...)) == "boolean" then
+                local _, _, sourceGUID, sourceName, _, _, destGUID = ...
+                OnInterruptLogged(sourceGUID, sourceName, destGUID, (select(15, ...)))
             else
-                OnInterruptLogged(sourceGUID, sourceName, fifth, (select(12, ...)))
+                local _, sourceGUID, sourceName, _, fifth = ...
+                if type(fifth) == "number" then
+                    OnInterruptLogged(sourceGUID, sourceName, (select(6, ...)), (select(14, ...)))
+                else
+                    OnInterruptLogged(sourceGUID, sourceName, fifth, (select(12, ...)))
+                end
             end
         end
         return

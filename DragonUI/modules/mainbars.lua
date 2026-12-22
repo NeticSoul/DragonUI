@@ -311,10 +311,11 @@ local function IsModuleEnabled()
 end
 
 -- Clause order is priority: vehicle/possess (11) beats manual paging, which beats forms.
-local PAGE_CLAUSES_SHARED = "[bonusbar:5] 11; [bar:2] 2; [bar:3] 3; [bar:4] 4; [bar:5] 5; [bar:6] 6;"
+local PAGE_CLAUSES_SHARED = "[overridebar] 14; [shapeshift] 13; [vehicleui] 12; [possessbar] 12; [bonusbar:5] 11; [bar:2] 2; [bar:3] 3; [bar:4] 4; [bar:5] 5; [bar:6] 6;"
 
 local FORM_PAGE_CLAUSES = {
     DRUID = "[bonusbar:1,nostealth] 7; [bonusbar:1,stealth] 7; [bonusbar:2] 8; [bonusbar:3] 9; [bonusbar:4] 10;",
+    MONK = "[bonusbar:1] 7; [bonusbar:2] 8; [bonusbar:3] 9;",
     WARRIOR = "[bonusbar:1] 7; [bonusbar:2] 8; [bonusbar:3] 9;",
     PRIEST = "[bonusbar:1] 7;",
     ROGUE = "[bonusbar:1] 7; [bonusbar:2] 8;",
@@ -808,13 +809,30 @@ function MainMenuBarMixin:SetupActionButtons()
             end
         end
     end
+    local btnLevel = mainBarFrame:GetFrameLevel() + 5
+    for slot = 1, NUM_ACTIONBAR_BUTTONS do
+        local btn = _G["ActionButton" .. slot]
+        if btn then
+            btn:SetParent(mainBarFrame)
+            btn:SetFrameLevel(btnLevel)
+            btn:EnableMouse(true)
+        end
+    end
+    if ActionBarUpButton then ActionBarUpButton:SetFrameLevel(btnLevel) end
+    if ActionBarDownButton then ActionBarDownButton:SetFrameLevel(btnLevel) end
 end
 
 function MainMenuBarMixin:SetupActionBarArt()
-    for _, region in ipairs({ MainMenuBarArtFrame, MainMenuBarLeftEndCap, MainMenuBarRightEndCap }) do
-        region:SetParent(mainBarArt)
-        if region.SetDrawLayer then
-            region:SetDrawLayer("OVERLAY", 7)
+    if MainMenuBarArtFrame then
+        MainMenuBarArtFrame:EnableMouse(false)
+        MainMenuBarArtFrame:SetAlpha(0)
+    end
+    for _, region in ipairs({ MainMenuBarLeftEndCap, MainMenuBarRightEndCap }) do
+        if region then
+            region:SetParent(mainBarArt)
+            if region.SetDrawLayer then
+                region:SetDrawLayer("OVERLAY", 7)
+            end
         end
     end
     self:update_main_bar_background()
@@ -2501,13 +2519,16 @@ local function ApplyMainbarsSystem()
 
     -- Hook Blizzard bar updates to re-apply styling and keep positioning in sync
     -- CRITICAL: MainMenuExpBar_Update resets textures — must re-apply our styling
-    hooksecurefunc('MainMenuExpBar_Update', function()
-        local style = GetXpBarStyle()
-        if style == "retailui" then
-            ApplyRetailUIExpRepBarStyling()
-        end
-        UpdateBarPositions()
-    end)
+    if _G.MainMenuExpBar_Update then
+        hooksecurefunc('MainMenuExpBar_Update', function()
+            local style = GetXpBarStyle()
+            if style == "retailui" then
+                ApplyRetailUIExpRepBarStyling()
+            end
+            UpdateBarPositions()
+        end)
+    end
+    if _G.ReputationWatchBar_Update then
     hooksecurefunc('ReputationWatchBar_Update', function()
         local style = GetXpBarStyle()
         if style == "retailui" then
@@ -2519,6 +2540,7 @@ local function ApplyMainbarsSystem()
         end
         UpdateBarPositions()
     end)
+    end
 
     -- Position action bars immediately
     PositionActionBarsToContainers_Initial()
@@ -3040,10 +3062,14 @@ local MICROMENU_BUTTON_NAMES = {
     "TalentMicroButton",
     "AchievementMicroButton",
     "QuestLogMicroButton",
+    "GuildMicroButton",
     "SocialsMicroButton",
-    "LFDMicroButton",
-    "CollectionsMicroButton",
     "PVPMicroButton",
+    "LFDMicroButton",
+    "CompanionsMicroButton",
+    "CollectionsMicroButton",
+    "EJMicroButton",
+    "StoreMicroButton",
     "PathToAscensionMicroButton",
     "ChallengesMicroButton",
     "MainMenuMicroButton",
@@ -3102,9 +3128,14 @@ local MAINBAR_PROTECTED_CHILD_NAMES = {
     bagsFrame = true,
     MainMenuBarBackpackButton = true,
     QuestLogMicroButton = true,
+    GuildMicroButton = true,
     SocialsMicroButton = true,
     PVPMicroButton = true,
+    LFDMicroButton = true,
     LFGMicroButton = true,
+    CompanionsMicroButton = true,
+    EJMicroButton = true,
+    StoreMicroButton = true,
     MainMenuMicroButton = true,
     HelpMicroButton = true,
     MainMenuExpBar = true,
@@ -3217,7 +3248,7 @@ local function SyncMainBarVisibility()
         dbTable = GetMainBarVisibilityDBTable,
     })
     if not InCombatLockdown() then
-        mainBarFrame:EnableMouse(not artHidden)
+        mainBarFrame:EnableMouse(false)
     end
     addon.VisibilityFade.Update("main")
 end

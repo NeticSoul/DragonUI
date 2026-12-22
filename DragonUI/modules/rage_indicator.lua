@@ -207,8 +207,8 @@ local function RebuildButtonList()
         end
     end
 
-    for i = 1, VEHICLE_MAX_ACTIONBUTTONS do
-        local button = _G["VehicleMenuBarActionButton" .. i]
+    for i = 1, (VEHICLE_MAX_ACTIONBUTTONS or 6) do
+        local button = _G["OverrideActionBarButton" .. i] or _G["VehicleMenuBarActionButton" .. i]
         if button then
             list[#list + 1] = button
         end

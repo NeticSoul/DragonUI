@@ -51,6 +51,9 @@ if addon.RegisterModule then
         addon.L["Vehicle interface enhancements"])
 end
 
+-- 5.4.8 replaced VehicleMenuBar with OverrideActionBar.
+local HAS_LEGACY_VEHICLE_BAR = (_G.VehicleMenuBar ~= nil and _G.VEHICLE_MAX_ACTIONBUTTONS ~= nil)
+
 -- Frame variables
 local mainBarFrame = nil
 local vehicleArt = nil
@@ -192,7 +195,7 @@ slideFrame:SetScript('OnEvent', function(_, event, unit)
     end
     if unit ~= 'player' then return end
     -- Only the art bar slides; with artstyle off the lone exit button popping in is the stock look.
-    if not VehicleModule.applied or not config.additional.vehicle.artstyle then
+    if not VehicleModule.applied or not HAS_LEGACY_VEHICLE_BAR or not config.additional.vehicle.artstyle then
         VehicleSlide_SnapAll()
         return
     end
@@ -854,7 +857,7 @@ local function SecondaryBarVisibility(setting)
     if addon.IsSecondaryBarEnabled and not addon.IsSecondaryBarEnabled(setting) then
         return 'hide'
     end
-    return '[vehicleui] hide; show'
+    return '[vehicleui][overridebar] hide; show'
 end
 
 local function SetupVehicleBarHiding(hideMainBar)
@@ -1012,8 +1015,8 @@ local function ApplyVehicleSystem()
     -- 2. Always create exit button + editor overlay (editor works in both modes)
     CreateVehicleExitButton()
 
-    -- 3. Custom vehicle art OR simple exit button visibility
-    if config.additional.vehicle.artstyle then
+    -- 3. Custom vehicle art (legacy 3.3.5a only) OR simple exit button visibility (5.4.8 uses OverrideActionBar)
+    if HAS_LEGACY_VEHICLE_BAR and config.additional.vehicle.artstyle then
         -- artstyle=true: full vehicle art overlay + built-in leave button
         -- Exit button stays hidden (art has VehicleMenuBarLeaveButton)
         CreateVehicleArtFrames()
@@ -1087,10 +1090,14 @@ local function ApplyVehicleSystem()
             end
         end
     else
+        -- On 5.4.8, hide secondary bars during [vehicleui][overridebar] while OverrideActionBar is active.
+        if not HAS_LEGACY_VEHICLE_BAR then
+            SetupVehicleBarHiding(false)
+        end
         -- A custom state, not 'visibility', so the fallback's Show() for mount vehicles isn't overridden.
         if vehicleExitButton then
             ArmStateDriver("exitButtonVehicle", vehicleExitButton, "vehicleshow", EXIT_TOGGLE_SNIPPET,
-                "[target=vehicle,exists] s1; s2")
+                "[overridebar] s2; [target=vehicle,exists] s1; s2")
         end
 
         InstallExitButtonFallback(false)
@@ -1109,7 +1116,7 @@ local function ApplyVehicleSystem()
     -- Delayed re-hide: Blizzard's MultiActionBar_Update can fire AFTER
     -- ApplyVehicleSystem completes (e.g. via PLAYER_ENTERING_WORLD).
     -- Only needed when artstyle=true (secondary bars should stay visible otherwise).
-    if config.additional.vehicle.artstyle and UnitHasVehicleUI('player') and not InCombatLockdown() then
+    if HAS_LEGACY_VEHICLE_BAR and config.additional.vehicle.artstyle and UnitHasVehicleUI('player') and not InCombatLockdown() then
         local function rehideBars()
             if not VehicleModule.applied then return end
             if not UnitHasVehicleUI('player') then return end
@@ -1315,7 +1322,7 @@ initFrame:SetScript("OnEvent", function(self, event, addonName)
             if IsModuleEnabled() and not VehicleModule.applied and CheckDependencies() then
                 ApplyVehicleSystem()
             end
-            reloadInVehicle = VehicleModule.applied and config.additional.vehicle.artstyle
+            reloadInVehicle = VehicleModule.applied and HAS_LEGACY_VEHICLE_BAR and config.additional.vehicle.artstyle
                 and UnitHasVehicleUI('player') and not InCombatLockdown()
         end
         if reloadInVehicle then

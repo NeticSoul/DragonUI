@@ -58,6 +58,7 @@ local POWER_INFO = {
 
 -- Current power is polled in OnFrameUpdate; predicted regen fires no UNIT_ENERGY/UNIT_MANA.
 local MAX_POWER_EVENTS = {
+    UNIT_MAXPOWER = true,
     UNIT_MAXMANA = true, UNIT_MAXRAGE = true, UNIT_MAXENERGY = true, UNIT_MAXFOCUS = true,
     UNIT_MAXRUNIC_POWER = true,
 }
@@ -475,16 +476,27 @@ local function UpdateHealthPrediction()
     local _, maximum = health.bar:GetMinMaxValues()
     if maximum <= 0 then return end
 
-    local healComm, absorbs = Libraries()
-    local guid = playerGUID
     local mine, incoming, absorb = 0, 0, 0
-    if healComm and guid then
-        local horizon = GetTime() + HEAL_WINDOW
-        incoming = healComm:GetHealAmount(guid, healComm.ALL_HEALS, horizon) or 0
-        mine = healComm:GetHealAmount(guid, healComm.ALL_HEALS, horizon, guid) or 0
+    if UnitGetIncomingHeals then
+        incoming = UnitGetIncomingHeals("player") or 0
+        mine = UnitGetIncomingHeals("player", "player") or 0
+    else
+        local healComm = Libraries()
+        local guid = playerGUID
+        if healComm and guid then
+            local horizon = GetTime() + HEAL_WINDOW
+            incoming = healComm:GetHealAmount(guid, healComm.ALL_HEALS, horizon) or 0
+            mine = healComm:GetHealAmount(guid, healComm.ALL_HEALS, horizon, guid) or 0
+        end
     end
-    if absorbs and guid then
-        absorb = absorbs.Unit_Total(guid) or 0
+    if UnitGetTotalAbsorbs then
+        absorb = UnitGetTotalAbsorbs("player") or 0
+    else
+        local _, absorbs = Libraries()
+        local guid = playerGUID
+        if absorbs and guid then
+            absorb = absorbs.Unit_Total(guid) or 0
+        end
     end
 
     if current + incoming > maximum then
@@ -941,6 +953,8 @@ local function RegisterDataEvents()
     dataFrame:RegisterEvent("UNIT_HEALTH")
     dataFrame:RegisterEvent("UNIT_MAXHEALTH")
     dataFrame:RegisterEvent("UNIT_DISPLAYPOWER")
+    if UnitGetIncomingHeals then dataFrame:RegisterEvent("UNIT_HEAL_PREDICTION") end
+    if UnitGetTotalAbsorbs then dataFrame:RegisterEvent("UNIT_ABSORB_AMOUNT_CHANGED") end
     for event in pairs(MAX_POWER_EVENTS) do dataFrame:RegisterEvent(event) end
     for event in pairs(CAST_EVENTS) do dataFrame:RegisterEvent(event) end
 end
@@ -974,6 +988,8 @@ dataFrame:SetScript("OnEvent", function(_, event, unit)
 
     if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
         UpdateHealth()
+    elseif event == "UNIT_HEAL_PREDICTION" or event == "UNIT_ABSORB_AMOUNT_CHANGED" then
+        MarkHealDirty()
     elseif MAX_POWER_EVENTS[event] then
         UpdateMaxPower()
         if alt:IsShown() then UpdateAlt() end

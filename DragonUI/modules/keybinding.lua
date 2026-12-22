@@ -296,10 +296,11 @@ function KeyBindingModule:AutoRegisterActionButtons()
     end
 
     -- Register stance/shapeshift buttons
-    for i = 1, (NUM_SHAPESHIFT_SLOTS or 10) do
-        local button = _G["ShapeshiftButton" .. i]
+    local stancePrefix = _G.StanceButton1 and "StanceButton" or "ShapeshiftButton"
+    for i = 1, (NUM_STANCE_SLOTS or NUM_SHAPESHIFT_SLOTS or 10) do
+        local button = _G[stancePrefix .. i]
         if button and not self.registeredButtons[button] then
-            local binding = ResolveBindingCommand("SHAPESHIFTBUTTON" .. i, "CLICK ShapeshiftButton" .. i .. ":LeftButton")
+            local binding = ResolveBindingCommand("SHAPESHIFTBUTTON" .. i, "CLICK " .. stancePrefix .. i .. ":LeftButton")
             self:MakeButtonBindable(button, binding, string.format(L["Stance Button %d"] or "Stance Button %d", i))
         end
     end

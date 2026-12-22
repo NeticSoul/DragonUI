@@ -9,6 +9,7 @@ local InCombatLockdown = InCombatLockdown;
 local GetCursorInfo = GetCursorInfo;
 local ClearCursor = ClearCursor;
 local UnitExists = UnitExists;
+local GetSpellName = GetSpellBookItemName or GetSpellName;
 local config = addon.config;
 
 -- ARIALN (remapped for CJK/ruRU in fonts.lua); buttons.lua picks the range dot's own font.
@@ -706,10 +707,11 @@ local function SetTooltipByName(name, rank, spellID)
     if not name or name == "" then return false, nil end
     rank = ResolveSpellRank(name, rank)
     -- Parenthesized names: spellbook first so SetAction doesn't show a different main-bar rank.
+    local setSpellTooltip = GameTooltip.SetSpellBookItem or GameTooltip.SetSpell
     if name:find("(", 1, true) then
         local slot = FindSpellBookSlot(name, spellID)
         if slot then
-            GameTooltip:SetSpell(slot, BOOKTYPE_SPELL)
+            setSpellTooltip(GameTooltip, slot, BOOKTYPE_SPELL)
             local _, bookRank = GetSpellName(slot, BOOKTYPE_SPELL)
             return true, rank or bookRank
         end
@@ -721,7 +723,7 @@ local function SetTooltipByName(name, rank, spellID)
     end
     local slot = FindSpellBookSlot(name, spellID)
     if slot then
-        GameTooltip:SetSpell(slot, BOOKTYPE_SPELL)
+        setSpellTooltip(GameTooltip, slot, BOOKTYPE_SPELL)
         local _, bookRank = GetSpellName(slot, BOOKTYPE_SPELL)
         return true, rank or bookRank
     end
@@ -880,7 +882,7 @@ local function PutDataOnCursor(data)
     if not data then return end
     if data.type == "spell" then
         local slot = FindSpellBookSlot(data.spell, data.spellID)
-        if slot then PickupSpell(slot, BOOKTYPE_SPELL) end
+        if slot then (PickupSpellBookItem or PickupSpell)(slot, BOOKTYPE_SPELL) end
     elseif data.type == "item" then
         PickupItem(data.item)
     elseif data.type == "macro" and data.macro then
@@ -1709,7 +1711,7 @@ function BarProto:SetupVehicleVisibility()
     end
 
     if IsVehicleArtStyle() then
-        RegisterStateDriver(self.container, "visibility", "[vehicleui] hide; show")
+        RegisterStateDriver(self.container, "visibility", "[vehicleui][overridebar] hide; show")
     else
         UnregisterStateDriver(self.container, "visibility")
         if not (addon.EditorMode and addon.EditorMode:IsActive()) then
@@ -2043,11 +2045,9 @@ initFrame:RegisterEvent("UNIT_INVENTORY_CHANGED")
 -- ACTIONBAR_SLOT_CHANGED only covers macros that also sit on a real slot; [pet] macros need this.
 initFrame:RegisterEvent("UNIT_PET")
 initFrame:RegisterEvent("UNIT_AURA")
--- 3.3.5a has no SPELL_UPDATE_USABLE; player power events cover oom tint with no target.
-initFrame:RegisterEvent("UNIT_MANA")
-initFrame:RegisterEvent("UNIT_ENERGY")
-initFrame:RegisterEvent("UNIT_RAGE")
-initFrame:RegisterEvent("UNIT_RUNIC_POWER")
+-- 5.4.8 uses SPELL_UPDATE_USABLE and UNIT_POWER instead of UNIT_MANA/ENERGY/RAGE/RUNIC_POWER.
+initFrame:RegisterEvent("SPELL_UPDATE_USABLE")
+initFrame:RegisterEvent("UNIT_POWER")
 initFrame:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 ~= "DragonUI" then return end
@@ -2112,13 +2112,13 @@ initFrame:SetScript("OnEvent", function(self, event, arg1)
     elseif event == "UPDATE_SHAPESHIFT_FORM" or event == "UPDATE_SHAPESHIFT_FORMS" then
         RefreshShapeshiftIcons()
     elseif event == "UNIT_INVENTORY_CHANGED" or event == "UNIT_PET" or event == "UNIT_AURA"
-        or event == "UNIT_MANA" or event == "UNIT_ENERGY" or event == "UNIT_RAGE" or event == "UNIT_RUNIC_POWER" then
+        or event == "UNIT_POWER" then
         if arg1 == "player" then
             RequestRefreshAll()
         end
     elseif event == "SPELL_UPDATE_COOLDOWN" or event == "ACTIONBAR_UPDATE_COOLDOWN"
         or event == "BAG_UPDATE_COOLDOWN" or event == "BAG_UPDATE"
-        or event == "ACTIONBAR_UPDATE_STATE" or event == "ACTIONBAR_UPDATE_USABLE"
+        or event == "ACTIONBAR_UPDATE_STATE" or event == "ACTIONBAR_UPDATE_USABLE" or event == "SPELL_UPDATE_USABLE"
         or event == "START_AUTOREPEAT_SPELL" or event == "STOP_AUTOREPEAT_SPELL" then
         RequestRefreshAll()
     end
