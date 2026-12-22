@@ -213,7 +213,8 @@ local function GetPartyUnitForPlate(plateData)
         return nil
     end
     local name = plateData.plateName
-    for i = 1, GetNumPartyMembers() do
+    local numParty = GetNumSubgroupMembers and GetNumSubgroupMembers() or (GetNumPartyMembers and GetNumPartyMembers() or 0)
+    for i = 1, numParty do
         local unit = "party" .. i
         if UnitExists(unit) and NP.native_style.UnitNameEquals(UnitName(unit), name) then
             return unit
@@ -236,7 +237,7 @@ function NP.gather.GetGroupUnitForPlate(plateData)
     end
     plateData._groupUnitProbeAt = now + 0.3
     plateData._groupUnit = nil
-    local numRaid = GetNumRaidMembers()
+    local numRaid = (IsInRaid and IsInRaid()) and GetNumGroupMembers() or (GetNumRaidMembers and GetNumRaidMembers() or 0)
     if numRaid > 0 then
         for i = 1, numRaid do
             local unit = "raid" .. i
@@ -246,7 +247,8 @@ function NP.gather.GetGroupUnitForPlate(plateData)
             end
         end
     else
-        for i = 1, GetNumPartyMembers() do
+        local numParty = GetNumSubgroupMembers and GetNumSubgroupMembers() or (GetNumPartyMembers and GetNumPartyMembers() or 0)
+        for i = 1, numParty do
             local unit = "party" .. i
             if UnitExists(unit) and NP.native_style.UnitNameEquals(UnitName(unit), name) then
                 plateData._groupUnit = unit

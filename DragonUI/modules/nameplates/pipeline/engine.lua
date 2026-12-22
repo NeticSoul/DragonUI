@@ -202,7 +202,8 @@ function E.UpdatePartyArenaTokenMaps()
         arenaMap[key] = nil
     end
 
-    for i = 1, GetNumPartyMembers() do
+    local numParty = GetNumSubgroupMembers and GetNumSubgroupMembers() or (GetNumPartyMembers and GetNumPartyMembers() or 0)
+    for i = 1, numParty do
         local token = "party" .. i
         local name = StripRealmName(UnitName(token))
         if name then
@@ -272,10 +273,10 @@ function E.SyncRetailStackingCVars()
                 NP.module.savedNameplateSmoothStacking = currentSmoothStacking
             end
             if currentSmoothStacking ~= "0" then
-                SetCVar("nameplateSmoothStacking", "0")
+                pcall(SetCVar, "nameplateSmoothStacking", "0")
             end
         elseif NP.module.savedNameplateSmoothStacking ~= nil then
-            SetCVar("nameplateSmoothStacking", NP.module.savedNameplateSmoothStacking)
+            pcall(SetCVar, "nameplateSmoothStacking", NP.module.savedNameplateSmoothStacking)
             NP.module.savedNameplateSmoothStacking = nil
         end
     end
@@ -284,9 +285,9 @@ function E.SyncRetailStackingCVars()
         if NP.module.savedNameplateAllowOverlap == nil then
             NP.module.savedNameplateAllowOverlap = GetCVar("nameplateAllowOverlap")
         end
-        SetCVar("nameplateAllowOverlap", "1")
+        pcall(SetCVar, "nameplateAllowOverlap", "1")
     elseif NP.module.savedNameplateAllowOverlap ~= nil then
-        SetCVar("nameplateAllowOverlap", NP.module.savedNameplateAllowOverlap)
+        pcall(SetCVar, "nameplateAllowOverlap", NP.module.savedNameplateAllowOverlap)
         NP.module.savedNameplateAllowOverlap = nil
     end
 end
@@ -456,6 +457,9 @@ local function EngineOnUpdate(_, elapsed)
             NP.discovery.ReassertNativeFontChrome(pd)
             -- Reassert native health-bar hide (cheap SetAlpha or texture-only if bar-compat on).
             NP.native_style.NeutralizeStatusBarVisual(pd.healthBar)
+            if NP.discovery.ReassertMoPChrome then
+                NP.discovery.ReassertMoPChrome(pd)
+            end
         end
     end
 
@@ -656,7 +660,7 @@ local function EngineOnEvent(_, event, unit, ...)
         NP.unitcache.MarkGroupDirty()
         return
     end
-    if event == "PARTY_MEMBERS_CHANGED" or event == "RAID_ROSTER_UPDATE" then
+    if event == "GROUP_ROSTER_UPDATE" or event == "PARTY_MEMBERS_CHANGED" or event == "RAID_ROSTER_UPDATE" then
         E.UpdatePartyArenaTokenMaps()
         NP.identity.RefreshGroupTargetMatches()
         E.QueueMass(CB.OnUpdateCastbar)
@@ -764,25 +768,45 @@ local function EngineOnEvent(_, event, unit, ...)
         return
     end
     if event == "COMBAT_LOG_EVENT_UNFILTERED" then
-        -- CLEU: `unit` is timestamp; forward `...` intact (dose stacks are extra args).
-        -- Gate CLEU once via exported event sets and config snapshot.
+        -- CLEU: `unit` is timestamp; normalize 5.4.8 (hideCaster + raidFlags) to 3.3.5a arg layout.
         local timestamp = unit
         local subevent = ...
-        if NP.module._unitCacheCLEU then
-            local _, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags = ...
-            NP.unitcache.OnCombatLog(srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags)
-        end
-        if NP.auras.AURA_COMBATLOG_EVENTS[subevent] then
-            NP.auras.HandleCombatLog(timestamp, ...)
-        end
-        if NP.module._cleuCastbarEnabled then
-            if NP.castbar.CAST_BREAK_EVENTS[subevent] then
-                NP.castbar.HandleCombatLogCastBreak(timestamp, ...)
+        local isMoP = (type(select(2, ...)) == "boolean")
+        if isMoP then
+            local _, _, srcGUID, srcName, srcFlags, _, dstGUID, dstName, dstFlags = ...
+            if NP.module._unitCacheCLEU then
+                NP.unitcache.OnCombatLog(srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags)
             end
-            if NP.module._cleuCastMonitorActive
-                and (NP.castbar.CAST_MONITOR_CLEU_EVENTS[subevent]
-                    or NP.castbar.CLEU_WARMUP_EVENTS[subevent]) then
-                NP.castbar.CastMonitorOnCombatLog(timestamp, ...)
+            if NP.auras.AURA_COMBATLOG_EVENTS[subevent] then
+                NP.auras.HandleCombatLog(timestamp, subevent, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, select(11, ...))
+            end
+            if NP.module._cleuCastbarEnabled then
+                if NP.castbar.CAST_BREAK_EVENTS[subevent] then
+                    NP.castbar.HandleCombatLogCastBreak(timestamp, subevent, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, select(11, ...))
+                end
+                if NP.module._cleuCastMonitorActive
+                    and (NP.castbar.CAST_MONITOR_CLEU_EVENTS[subevent]
+                        or NP.castbar.CLEU_WARMUP_EVENTS[subevent]) then
+                    NP.castbar.CastMonitorOnCombatLog(timestamp, subevent, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, select(11, ...))
+                end
+            end
+        else
+            if NP.module._unitCacheCLEU then
+                local _, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags = ...
+                NP.unitcache.OnCombatLog(srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags)
+            end
+            if NP.auras.AURA_COMBATLOG_EVENTS[subevent] then
+                NP.auras.HandleCombatLog(timestamp, ...)
+            end
+            if NP.module._cleuCastbarEnabled then
+                if NP.castbar.CAST_BREAK_EVENTS[subevent] then
+                    NP.castbar.HandleCombatLogCastBreak(timestamp, ...)
+                end
+                if NP.module._cleuCastMonitorActive
+                    and (NP.castbar.CAST_MONITOR_CLEU_EVENTS[subevent]
+                        or NP.castbar.CLEU_WARMUP_EVENTS[subevent]) then
+                    NP.castbar.CastMonitorOnCombatLog(timestamp, ...)
+                end
             end
         end
         return
@@ -845,7 +869,7 @@ local function EngineOnEvent(_, event, unit, ...)
     end
 
     -- Health / power: prefer GUID map over full scan.
-    if event == "UNIT_HEALTH" or event == "UNIT_MANA" or event == "UNIT_MAXMANA" then
+    if event == "UNIT_HEALTH" or event == "UNIT_POWER" or event == "UNIT_MAXPOWER" or event == "UNIT_MANA" or event == "UNIT_MAXMANA" then
         local unitGUID = UnitGUID(unit)
         local plateData = unitGUID and NP.state.GUIDToPlate[unitGUID]
         -- ResolvePlateUnit only covers target/focus/mouseover; skip O(n) scan for other units.
@@ -876,8 +900,8 @@ local function RegisterEngineEvents(f)
     f:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
     f:RegisterEvent("UNIT_TARGET")
     f:RegisterEvent("UNIT_HEALTH")
-    f:RegisterEvent("UNIT_MANA")
-    f:RegisterEvent("UNIT_MAXMANA")
+    f:RegisterEvent("UNIT_POWER")
+    f:RegisterEvent("UNIT_MAXPOWER")
     f:RegisterEvent("UNIT_AURA")
     f:RegisterEvent("UNIT_SPELLCAST_START")
     f:RegisterEvent("UNIT_SPELLCAST_STOP")
@@ -902,8 +926,7 @@ local function RegisterEngineEvents(f)
     f:RegisterEvent("PLAYER_REGEN_DISABLED")
     f:RegisterEvent("PLAYER_ENTERING_WORLD")
     f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
-    f:RegisterEvent("PARTY_MEMBERS_CHANGED")
-    f:RegisterEvent("RAID_ROSTER_UPDATE")
+    f:RegisterEvent("GROUP_ROSTER_UPDATE")
     f:RegisterEvent("ARENA_OPPONENT_UPDATE")
     if C_NamePlate then
         f:RegisterEvent("NAME_PLATE_CREATED")
@@ -1009,10 +1032,10 @@ local function RunNameplatesRestore()
         SetCVar("showVKeyCastbar", NP.module.savedShowVKeyCastbar)
     end
     if NP.module.savedNameplateAllowOverlap ~= nil and SetCVar then
-        SetCVar("nameplateAllowOverlap", NP.module.savedNameplateAllowOverlap)
+        pcall(SetCVar, "nameplateAllowOverlap", NP.module.savedNameplateAllowOverlap)
     end
     if NP.module.savedNameplateSmoothStacking ~= nil and SetCVar then
-        SetCVar("nameplateSmoothStacking", NP.module.savedNameplateSmoothStacking)
+        pcall(SetCVar, "nameplateSmoothStacking", NP.module.savedNameplateSmoothStacking)
     end
     NP.module.threatCVarApplied = nil
     NP.module.savedThreatWarning = nil

@@ -921,8 +921,9 @@ function identity.UpdateGroupCache()
     for k in pairs(byName) do
         byName[k] = nil
     end
-    local numRaid = GetNumRaidMembers() or 0
-    local prefix, count = "party", GetNumPartyMembers() or 0
+    local numRaid = (IsInRaid and IsInRaid()) and GetNumGroupMembers() or (GetNumRaidMembers and GetNumRaidMembers() or 0)
+    local numParty = GetNumSubgroupMembers and GetNumSubgroupMembers() or (GetNumPartyMembers and GetNumPartyMembers() or 0)
+    local prefix, count = "party", numParty
     if numRaid > 0 then
         prefix, count = "raid", numRaid
     end
@@ -1013,13 +1014,15 @@ for i = 1, 40 do
 end
 
 local function ForEachGroupTargetUnit(callback)
-    for i = 1, GetNumPartyMembers() do
+    local numParty = GetNumSubgroupMembers and GetNumSubgroupMembers() or (GetNumPartyMembers and GetNumPartyMembers() or 0)
+    for i = 1, numParty do
         local unit = GROUP_TARGET_TOKENS_PARTY[i] or ("party" .. i .. "target")
         if UnitExists(unit) then
             callback(unit)
         end
     end
-    for i = 1, GetNumRaidMembers() do
+    local numRaid = (IsInRaid and IsInRaid()) and GetNumGroupMembers() or (GetNumRaidMembers and GetNumRaidMembers() or 0)
+    for i = 1, numRaid do
         local unit = GROUP_TARGET_TOKENS_RAID[i] or ("raid" .. i .. "target")
         if UnitExists(unit) then
             callback(unit)

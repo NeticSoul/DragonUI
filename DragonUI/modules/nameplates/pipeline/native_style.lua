@@ -91,11 +91,26 @@ function NP.native_style.HideRegion(tex)
     end
 end
 
+local IS_MOP_OR_LATER = (select(4, GetBuildInfo()) or 0) >= 50000
+
 -- Texture-only hide (never SetAlpha(0) on the bar, Icicle parents icons there); GetAlpha() gate skips no-op frames.
-local function SetBarTextureAlphas(bar, alpha)
+local function SetBarTextureAlphas(bar, alpha, toggleVisibility)
     local statusTex = bar.GetStatusBarTexture and bar:GetStatusBarTexture() or nil
-    if statusTex and statusTex.SetAlpha and statusTex.GetAlpha and statusTex:GetAlpha() ~= alpha then
-        statusTex:SetAlpha(alpha)
+    if statusTex then
+        if statusTex.SetAlpha and statusTex.GetAlpha and statusTex:GetAlpha() ~= alpha then
+            statusTex:SetAlpha(alpha)
+        end
+        if toggleVisibility then
+            if alpha == 0 then
+                if statusTex.Hide and statusTex.IsShown and statusTex:IsShown() then
+                    statusTex:Hide()
+                end
+            else
+                if statusTex.Show and statusTex.IsShown and not statusTex:IsShown() then
+                    statusTex:Show()
+                end
+            end
+        end
     end
     if not bar.GetNumRegions or not bar.GetRegions then
         return
@@ -104,17 +119,30 @@ local function SetBarTextureAlphas(bar, alpha)
     if n == 0 then
         return
     end
-    local regions = { bar:GetRegions() }
     for i = 1, n do
-        local region = regions[i]
-        if region and region ~= statusTex and region.GetObjectType and region:GetObjectType() == "Texture"
-            and region.SetAlpha and region.GetAlpha and region:GetAlpha() ~= alpha then
-            region:SetAlpha(alpha)
+        local region = select(i, bar:GetRegions())
+        if region and region ~= statusTex and region.GetObjectType and region:GetObjectType() == "Texture" then
+            if region.SetAlpha and region.GetAlpha and region:GetAlpha() ~= alpha then
+                region:SetAlpha(alpha)
+            end
+            if toggleVisibility then
+                if alpha == 0 then
+                    if region.Hide and region.IsShown and region:IsShown() then
+                        region:Hide()
+                    end
+                else
+                    if region.Show and region.IsShown and not region:IsShown() then
+                        region:Show()
+                    end
+                end
+            end
         end
     end
 end
 
 -- compat mode = texture-only path (Icicle parents widgets to the bar); default = cheap bar-level SetAlpha.
+-- On MoP 5.4.8, Blizzard's C++ nameplate tap/reaction pass can re-reveal the bar fill even when bar alpha is 0,
+-- so also hide the bar's Texture regions directly (keeping the StatusBar frame itself shown for value/color reads).
 function NP.native_style.NeutralizeStatusBarVisual(bar)
     if not bar then
         return
@@ -123,12 +151,15 @@ function NP.native_style.NeutralizeStatusBarVisual(bar)
         if bar.SetAlpha and bar.GetAlpha and bar:GetAlpha() ~= 0 then
             bar:SetAlpha(0)
         end
+        if IS_MOP_OR_LATER then
+            SetBarTextureAlphas(bar, 0, true)
+        end
         return
     end
     if bar.SetAlpha and bar.GetAlpha and bar:GetAlpha() ~= 1 then
         bar:SetAlpha(1)
     end
-    SetBarTextureAlphas(bar, 0)
+    SetBarTextureAlphas(bar, 0, IS_MOP_OR_LATER)
 end
 
 -- Unconditional (not just under compat): a prior compat-on session may have zeroed the textures.
@@ -139,7 +170,7 @@ function NP.native_style.RestoreStatusBarVisual(bar)
     if bar.SetAlpha and bar.GetAlpha and bar:GetAlpha() ~= 1 then
         bar:SetAlpha(1)
     end
-    SetBarTextureAlphas(bar, 1)
+    SetBarTextureAlphas(bar, 1, IS_MOP_OR_LATER)
 end
 
 -- Elite/rare classification

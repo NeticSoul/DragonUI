@@ -368,13 +368,14 @@ local function ScanFriends()
 end
 
 local function LearnGroup()
-    local raidCount = GetNumRaidMembers()
+    local raidCount = (IsInRaid and IsInRaid()) and GetNumGroupMembers() or (GetNumRaidMembers and GetNumRaidMembers() or 0)
     if raidCount > 0 then
         for i = 1, raidCount do
             UC.LearnUnit(RAID_UNITS[i])
         end
     else
-        for i = 1, GetNumPartyMembers() do
+        local partyCount = GetNumSubgroupMembers and GetNumSubgroupMembers() or (GetNumPartyMembers and GetNumPartyMembers() or 0)
+        for i = 1, partyCount do
             UC.LearnUnit(PARTY_UNITS[i])
         end
     end

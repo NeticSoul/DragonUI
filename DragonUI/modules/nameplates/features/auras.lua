@@ -793,7 +793,7 @@ function DebuffRuntime.UpdateAuraCacheByLookup(guid)
         return DebuffRuntime.UpdateAuraCacheFromUnit("focus")
     end
     -- Group-target lookup: in raids prefer raidN (partyN ⊆ raidN; probing both doubles API calls).
-    local numRaid = GetNumRaidMembers() or 0
+    local numRaid = (IsInRaid and IsInRaid()) and GetNumGroupMembers() or (GetNumRaidMembers and GetNumRaidMembers() or 0)
     if numRaid > 0 then
         for i = 1, numRaid do
             local targetUnit = RAID_TARGET_TOKENS[i] or ("raid" .. i .. "target")
@@ -802,7 +802,8 @@ function DebuffRuntime.UpdateAuraCacheByLookup(guid)
             end
         end
     else
-        for i = 1, GetNumPartyMembers() do
+        local numParty = GetNumSubgroupMembers and GetNumSubgroupMembers() or (GetNumPartyMembers and GetNumPartyMembers() or 0)
+        for i = 1, numParty do
             local targetUnit = PARTY_TARGET_TOKENS[i] or ("party" .. i .. "target")
             if UnitExists(targetUnit) and UnitGUID(targetUnit) == guid then
                 return DebuffRuntime.UpdateAuraCacheFromUnit(targetUnit)

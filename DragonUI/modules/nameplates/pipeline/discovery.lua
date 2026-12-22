@@ -24,7 +24,16 @@ local function RegionMatchesNameplateMarker(region)
     return NP.native_style.TextureMatches(tex, C.MARKER_FLASH, "TargetingFrame%-Flash")
 end
 
+local IS_MOP_OR_LATER = (select(4, GetBuildInfo()) or 0) >= 50000
+
 function NP.discovery.IsBlizzardNameplate(frame)
+    if IS_MOP_OR_LATER then
+        local name = frame and frame.GetName and frame:GetName()
+        if type(name) == "string" and name:match("^NamePlate%d+$") then
+            return true
+        end
+        return false
+    end
     local plateRoot = ResolvePlateFrames(frame)
     if not plateRoot or not plateRoot.GetRegions then
         return false
@@ -34,6 +43,42 @@ function NP.discovery.IsBlizzardNameplate(frame)
 end
 
 function NP.discovery.ExtractBlizzardPlateParts(frame)
+    if IS_MOP_OR_LATER then
+        if not frame or not frame.GetChildren then
+            return nil
+        end
+        local barFrame, nameFrame = frame:GetChildren()
+        if not barFrame then
+            return nil
+        end
+        local healthBar, castBar = barFrame:GetChildren()
+        local threat, border, highlight, levelText, bossIcon, raidIcon, eliteIcon = barFrame:GetRegions()
+        local ogNameText = nameFrame and nameFrame.GetRegions and nameFrame:GetRegions() or nil
+        local castBarBorder, castBarShield, castBarIcon
+        if castBar and castBar.GetRegions then
+            local _, cbBorder, cbShield, cbIcon = castBar:GetRegions()
+            castBarBorder, castBarShield, castBarIcon = cbBorder, cbShield, cbIcon
+        end
+        return {
+            plate = frame,
+            widgetHost = barFrame,
+            nameFrame = nameFrame,
+            healthBar = healthBar,
+            castBar = castBar,
+            threat = threat,
+            border = border,
+            castBarBorder = castBarBorder,
+            castBarShield = castBarShield,
+            castBarIcon = castBarIcon,
+            highlight = highlight,
+            ogNameText = ogNameText,
+            levelText = levelText,
+            bossIcon = bossIcon,
+            raidIcon = raidIcon,
+            eliteIcon = eliteIcon,
+        }
+    end
+
     local plateRoot, widgetHost = ResolvePlateFrames(frame)
     if not plateRoot or not widgetHost then
         return nil
@@ -441,12 +486,72 @@ function NP.discovery.SuppressNativeChrome(plateData)
 
     NP.native_style.NeutralizeStatusBarVisual(plateData.healthBar)
     NP.native_style.HideRegion(plateData.castBarBorder)
+
+    if IS_MOP_OR_LATER then
+        local function zeroFrameRegions(f, keepRegion)
+            if not f then return end
+            if f.GetNumRegions and f.GetRegions then
+                for i = 1, f:GetNumRegions() do
+                    local r = select(i, f:GetRegions())
+                    if r and r ~= keepRegion then
+                        if r.GetObjectType and r:GetObjectType() == "FontString" then
+                            SuppressNativeFontString(r, plateData._alphaOnlyChrome)
+                        elseif r.SetAlpha then
+                            r:SetAlpha(0)
+                        end
+                    end
+                end
+            end
+        end
+        zeroFrameRegions(plateData.widgetHost, plateData.raidIcon)
+        zeroFrameRegions(plateData.healthBar)
+        zeroFrameRegions(plateData.castBar)
+        zeroFrameRegions(plateData.nameFrame)
+        NP.discovery.ReassertMoPChrome(plateData)
+    end
+end
+
+-- On MoP 5.4.8, Blizzard's barFrame (widgetHost) can hold healthBar, castBar, absorbBar, and
+-- native regions whose alpha Blizzard resets on tap/combat/reaction updates even on non-target plates.
+function NP.discovery.ReassertMoPChrome(plateData)
+    if not IS_MOP_OR_LATER or not plateData then
+        return
+    end
+    local host = plateData.widgetHost
+    if host then
+        if host.GetNumChildren and host.GetChildren then
+            for i = 1, host:GetNumChildren() do
+                local child = select(i, host:GetChildren())
+                if child and child.SetAlpha and child.GetAlpha and child:GetAlpha() ~= 0 then
+                    if child == plateData.healthBar and NP.module._barAlphaCompat then
+                        NP.native_style.NeutralizeStatusBarVisual(child)
+                    else
+                        child:SetAlpha(0)
+                    end
+                end
+            end
+        end
+        if host.GetNumRegions and host.GetRegions then
+            for i = 1, host:GetNumRegions() do
+                local r = select(i, host:GetRegions())
+                if r and r ~= plateData.raidIcon and r.SetAlpha and r.GetAlpha and r:GetAlpha() ~= 0 then
+                    r:SetAlpha(0)
+                end
+            end
+        end
+    end
+    if plateData.nameFrame and plateData.nameFrame.GetAlpha and plateData.nameFrame:GetAlpha() ~= 0 then
+        plateData.nameFrame:SetAlpha(0)
+    end
 end
 
 -- Client keeps re-showing native name/bar on hover/target on its own; stomp it every frame here.
 function NP.discovery.ReassertHotChrome(plateData)
     SuppressNativeFontString(plateData.ogNameText, plateData._alphaOnlyChrome)
     NP.native_style.NeutralizeStatusBarVisual(plateData.healthBar)
+    if IS_MOP_OR_LATER then
+        NP.discovery.ReassertMoPChrome(plateData)
+    end
 end
 
 function NP.discovery.RestoreNativeChrome(plateData)
