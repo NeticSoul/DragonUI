@@ -162,7 +162,7 @@ do
         end
 
         if bagId == KEYRING_CONTAINER then
-            return GetKeyRingSize()
+            return GetKeyRingSize and GetKeyRingSize() or 0
         end
         if bagId == BANK_CONTAINER then
             return NUM_BANKGENERIC_SLOTS
@@ -583,7 +583,7 @@ do
             end
 
             if bag == KEYRING_CONTAINER then
-                return GetKeyRingSize()
+                return GetKeyRingSize and GetKeyRingSize() or 0
             elseif bag == BANK_CONTAINER then
                 return NUM_BANKGENERIC_SLOTS
             elseif self:IsBankBag(bag) and not mod("InventoryEvents"):AtBank() then

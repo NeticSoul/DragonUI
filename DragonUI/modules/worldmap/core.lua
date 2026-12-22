@@ -208,7 +208,7 @@ local RETIRED = {
 
 -- Parked here between filter-menu visits; only a real click on it runs its OnClick clean.
 local function retirePermanently()
-    if WorldMapQuestShowObjectives:GetParent() == holder then return end
+    if not WorldMapQuestShowObjectives or WorldMapQuestShowObjectives:GetParent() == holder then return end
     WorldMapQuestShowObjectives:SetParent(holder)
 end
 
@@ -527,18 +527,27 @@ local function onWindowedChanged()
     if WM.OnModeChanged then WM.OnModeChanged(windowed) end
 end
 
+local function safeHook(fnName, handler)
+    if type(_G[fnName]) == "function" then
+        hooksecurefunc(fnName, handler)
+    end
+end
+
 local function installHooks()
     retireAfterLogin()
-    hooksecurefunc("WorldMap_ToggleSizeUp", onWindowedChanged)
-    hooksecurefunc("WorldMap_ToggleSizeDown", onWindowedChanged)
+    safeHook("WorldMap_ToggleSizeUp", onWindowedChanged)
+    safeHook("WorldMap_ToggleSizeDown", onWindowedChanged)
     -- Every windowed re-layout of Blizzard's runs through here and re-anchors the canvas.
-    hooksecurefunc("WorldMapFrame_SetMiniMode", function()
+    local function onMiniRelayout()
         if WM.IsWindowed() then
             WM.Place()
             WM.Layout(true)
         end
-    end)
-    hooksecurefunc("WorldMapFrame_SetOpacity", chromeAlpha)
+    end
+    safeHook("WorldMapFrame_SetMiniMode", onMiniRelayout)
+    safeHook("WorldMapFrame_SetFullMapView", onMiniRelayout)
+    safeHook("WorldMapFrame_SetQuestMapView", onMiniRelayout)
+    safeHook("WorldMapFrame_SetOpacity", chromeAlpha)
 
     local function relayout()
         if WM:Config().maximized then WM.Layout(true) end
@@ -556,8 +565,12 @@ end
 
 -- Blizzard reads these once, at VARIABLES_LOADED, and toggles itself down there; later costs a reload.
 local function prepareWindowedMode()
-    if not GetCVarBool("miniWorldMap") then SetCVar("miniWorldMap", 1) end
-    if not GetCVarBool("advancedWorldMap") then SetCVar("advancedWorldMap", 1) end
+    if GetCVar("miniWorldMap") ~= nil and not GetCVarBool("miniWorldMap") then
+        pcall(SetCVar, "miniWorldMap", 1)
+    end
+    if GetCVar("advancedWorldMap") ~= nil and not GetCVarBool("advancedWorldMap") then
+        pcall(SetCVar, "advancedWorldMap", 1)
+    end
 end
 
 local function boot()

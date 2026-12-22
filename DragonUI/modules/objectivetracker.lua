@@ -263,7 +263,7 @@ local function blockMenu(block)
             RemoveQuestWatch(GetQuestIndexForWatch(block.watchIndex))
             OT.Refresh()
         end }
-        local grouped = GetNumPartyMembers() > 0 or GetNumRaidMembers() > 1
+        local grouped = (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) or ((GetNumPartyMembers and GetNumPartyMembers() > 0) or (GetNumRaidMembers and GetNumRaidMembers() > 1))
         if GetQuestLogPushable(index) and grouped then
             entries[#entries + 1] = { text = SHARE_QUEST, func = function()
                 SelectQuestLogEntry(GetQuestIndexForWatch(block.watchIndex))
@@ -837,6 +837,8 @@ local function build()
     anchor:SetScript("OnMouseDown", function(self, button)
         if button == "LeftButton" and addon.SelectEditorFrame then addon.SelectEditorFrame(self) end
     end)
+    anchor:EnableMouse(false)
+    anchor:SetMovable(false)
 
     if addon.AddNineslice then
         addon.AddNineslice(anchor)

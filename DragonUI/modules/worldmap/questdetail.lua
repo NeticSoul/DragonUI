@@ -315,7 +315,8 @@ local function fill()
     fillFooter()
     CP().SyncScrollBarVisibility(scroll)
     detail.track:SetText(IsQuestWatched(questIndex) and L["Untrack"] or TRACK_QUEST_ABBREV)
-    if GetQuestLogPushable() and GetNumPartyMembers() > 0 then detail.share:Enable() else detail.share:Disable() end
+    local inGroup = (IsInGroup and IsInGroup()) or (GetNumPartyMembers and GetNumPartyMembers() > 0)
+    if GetQuestLogPushable() and inGroup then detail.share:Enable() else detail.share:Disable() end
 end
 
 -- ============================================================================

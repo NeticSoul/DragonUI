@@ -55,7 +55,7 @@ function CONTAINER.Bag(button) return button:GetParent():GetID() end
 local function SlotCount(key)
     if key == EQUIP then return LAST_EQUIP_SLOT end
     if key == BANK_BAG_SLOTS then return NUM_BANK_BAGS end
-    if key == KEYRING then return GetKeyRingSize() end
+    if key == KEYRING then return GetKeyRingSize and GetKeyRingSize() or 0 end
     if key == BANK then return NUM_BANK_SLOTS end
     -- Some servers keep reporting a removed bag's old size, so trust the bag slot instead.
     local bagSlot = key > NUM_BAGS and BankButtonIDToInvSlotID(key, 1) or key > 0 and ContainerIDToInventoryID(key)

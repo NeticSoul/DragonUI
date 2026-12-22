@@ -419,9 +419,18 @@ local function blobFor(questID)
     end
 end
 
+local function drawQuestBlob(questID, show)
+    if not WorldMapBlobFrame then return end
+    if WorldMapBlobFrame.DrawQuestBlob then
+        WorldMapBlobFrame:DrawQuestBlob(questID, show)
+    elseif WorldMapBlobFrame.DrawBlob then
+        WorldMapBlobFrame:DrawBlob(questID, show)
+    end
+end
+
 local function showBlob(questID)
     if not questID or drawn[questID] then return end
-    WorldMapBlobFrame:DrawQuestBlob(questID, true)
+    drawQuestBlob(questID, true)
     drawn[questID] = true
 end
 
@@ -433,7 +442,7 @@ local function applyBlob()
     local hover = on and blobFor(hoveredRow and hoveredRow._questID) or nil
     for questID in pairs(drawn) do
         if questID ~= focus and questID ~= hover then
-            WorldMapBlobFrame:DrawQuestBlob(questID, false)
+            drawQuestBlob(questID, false)
             drawn[questID] = nil
         end
     end
@@ -487,11 +496,11 @@ end
 -- A collapsed header hides its quests from UpdateQuests' sweep, so their shapes never get cleared.
 local function clearBlobs()
     for questID in pairs(questArea) do
-        WorldMapBlobFrame:DrawQuestBlob(questID, false)
+        drawQuestBlob(questID, false)
     end
     -- questArea only holds what the batch has resolved, and ours may not be in it yet.
     for questID in pairs(drawn) do
-        WorldMapBlobFrame:DrawQuestBlob(questID, false)
+        drawQuestBlob(questID, false)
         drawn[questID] = nil
     end
 end
@@ -505,8 +514,8 @@ end
 -- Only the shapes on the canvas, so a drag can afford it every frame it moves.
 function WM.RedrawBlobs()
     for questID in pairs(drawn) do
-        WorldMapBlobFrame:DrawQuestBlob(questID, false)
-        WorldMapBlobFrame:DrawQuestBlob(questID, true)
+        drawQuestBlob(questID, false)
+        drawQuestBlob(questID, true)
     end
 end
 

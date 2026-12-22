@@ -1427,7 +1427,7 @@ do
 
         if CursorHasItem() then
             if BagSlotInfo:IsKeyRing(id) then
-                PutKeyInKeyRing()
+                if PutKeyInKeyRing then PutKeyInKeyRing() end
             elseif BagSlotInfo:IsBackpack(id) then
                 PutItemInBackpack()
             elseif not BagSlotInfo:IsBank(id) then

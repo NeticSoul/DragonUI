@@ -122,8 +122,15 @@ end
 local function fillRoster()
     wipe(roster)
     roster[UnitName("player")] = "player"
-    local prefix, count = "raid", GetNumRaidMembers()
-    if count == 0 then prefix, count = "party", GetNumPartyMembers() end
+    local prefix, count
+    if IsInRaid and IsInRaid() then
+        prefix, count = "raid", GetNumGroupMembers()
+    elseif GetNumSubgroupMembers then
+        prefix, count = "party", GetNumSubgroupMembers()
+    else
+        prefix, count = "raid", GetNumRaidMembers()
+        if count == 0 then prefix, count = "party", GetNumPartyMembers() end
+    end
     for i = 1, count do
         local unit = prefix .. i
         local name = UnitName(unit)
@@ -202,8 +209,7 @@ function WM.BuildGroupPins()
 
     -- The battlefield map's roster handler refreshes the world map's pins instead of its own.
     local events = CreateFrame("Frame")
-    events:RegisterEvent("PARTY_MEMBERS_CHANGED")
-    events:RegisterEvent("RAID_ROSTER_UPDATE")
+    events:RegisterEvent("GROUP_ROSTER_UPDATE")
     if IsAddOnLoaded("Blizzard_BattlefieldMinimap") then
         attachBattlefieldMap()
     else

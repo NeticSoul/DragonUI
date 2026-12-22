@@ -123,14 +123,16 @@ local function ApplyBagsterSystem()
         end
         ScheduleHighlightMainMenuBags()
     end
-    -- Keyring lives inside Bagster inventory; never open stock ContainerFrame
-    _G.ToggleKeyRing = function()
-        if IsOptionFrameOpen and IsOptionFrameOpen() then
-            return
+    -- Keyring lives inside Bagster inventory; never open stock ContainerFrame (only on clients with KeyRing)
+    if _G.ToggleKeyRing then
+        _G.ToggleKeyRing = function()
+            if IsOptionFrameOpen and IsOptionFrameOpen() then
+                return
+            end
+            HideBlizzardKeyring()
+            mod:Toggle(KEYRING_CONTAINER)
+            ScheduleHighlightMainMenuBags()
         end
-        HideBlizzardKeyring()
-        mod:Toggle(KEYRING_CONTAINER)
-        ScheduleHighlightMainMenuBags()
     end
     -- Keybinds call it as a toggle; forceOpen callers (Auctionator's tab switch) must never close it.
     _G.OpenAllBags = function(forceOpen)

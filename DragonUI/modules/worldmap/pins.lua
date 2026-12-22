@@ -33,7 +33,7 @@ local pendingQuestFlash, pendingQuestFlashUntil
 -- ============================================================================
 
 function WM.SetPOIIcon(texture, index)
-    local x1, x2, y1, y2 = WorldMap_GetPOITextureCoords(index)
+    local x1, x2, y1, y2 = (GetPOITextureCoords or WorldMap_GetPOITextureCoords)(index)
     texture:SetTexture(POI_SHEET)
     texture:SetTexCoord(x1, x2, y1 * POI_SHEET_ROWS, y2 * POI_SHEET_ROWS)
 end
@@ -459,11 +459,26 @@ local function filterEntries()
         }
     end
     -- Blizzard's own checkbox takes the click: run from our code, its handler taints the blob.
-    entries[#entries + 1] = {
-        text = SHOW_QUEST_OBJECTIVES_ON_MAP_TEXT,
-        checked = function() return WorldMapQuestShowObjectives:GetChecked() end,
-        overlay = WorldMapQuestShowObjectives,
-    }
+    if WorldMapQuestShowObjectives then
+        entries[#entries + 1] = {
+            text = SHOW_QUEST_OBJECTIVES_ON_MAP_TEXT,
+            checked = function() return WorldMapQuestShowObjectives:GetChecked() end,
+            overlay = WorldMapQuestShowObjectives,
+        }
+    else
+        entries[#entries + 1] = {
+            text = SHOW_QUEST_OBJECTIVES_ON_MAP_TEXT or "Show Quest Objectives",
+            checked = function() return WM.ObjectivesShown() end,
+            keepShown = true,
+            func = function()
+                local nextVal = not WM.ObjectivesShown()
+                SetCVar("questPOI", nextVal and "1" or "0")
+                if WatchFrame then WatchFrame.showObjectives = nextVal end
+                if WorldMapFrame_UpdateMap then WorldMapFrame_UpdateMap() end
+                if WorldMapFrame_UpdateQuests then WorldMapFrame_UpdateQuests() end
+            end,
+        }
+    end
     local npcScan = WM.NPCScanToggle()
     if npcScan then
         entries[#entries + 1] = {
@@ -515,7 +530,9 @@ local function buildFilterButton()
 
     button:SetScript("OnClick", function(self)
         -- Blizzard syncs the tick to the CVar only at load, so a /console change leaves it stale.
-        WorldMapQuestShowObjectives:SetChecked(WM.ObjectivesShown())
+        if WorldMapQuestShowObjectives then
+            WorldMapQuestShowObjectives:SetChecked(WM.ObjectivesShown())
+        end
         addon.Menu.Open(self, filterEntries())
     end)
     button:SetScript("OnEnter", function(self)
@@ -563,8 +580,12 @@ function WM.BuildPins()
         WM.SelectQuestPOI(QP.GetFocus())
     end)
     -- The lent checkbox flips its own state; our row's tick and anchor follow it.
-    hooksecurefunc("WorldMapQuestShowObjectives_Toggle", function() addon.Menu.Refresh() end)
-    hooksecurefunc("WorldMapQuestShowObjectives_AdjustPosition", function() addon.Menu.Refresh() end)
+    if type(_G.WorldMapQuestShowObjectives_Toggle) == "function" then
+        hooksecurefunc("WorldMapQuestShowObjectives_Toggle", function() addon.Menu.Refresh() end)
+    end
+    if type(_G.WorldMapQuestShowObjectives_AdjustPosition) == "function" then
+        hooksecurefunc("WorldMapQuestShowObjectives_AdjustPosition", function() addon.Menu.Refresh() end)
+    end
     local npcScan = WM.NPCScanToggle()
     if npcScan then npcScan:HookScript("OnClick", function() addon.Menu.Refresh() end) end
     QP.RegisterFocusListener(WM.SelectQuestPOI)

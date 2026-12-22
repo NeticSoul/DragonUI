@@ -1,4 +1,4 @@
-﻿-- Copyright (c) 2026 NeticSoul. Licensed under the MIT License; see LICENSE.
+-- Copyright (c) 2026 NeticSoul. Licensed under the MIT License; see LICENSE.
 -- Portions adapted from RetailUI (MIT, (c) 2024 Dmitriy); see THIRD_PARTY_NOTICES.
 
 -- ============================================================================
@@ -7,6 +7,14 @@
 
 local addon = select(2, ...);
 local L = addon.L
+local IS_MOP = (select(4, GetBuildInfo()) or 0) >= 50000
+
+local function GetMinimapBlipTexture(useNew)
+    if IS_MOP then
+        return 'Interface\\Minimap\\ObjectIcons'
+    end
+    return useNew and "Interface\\AddOns\\DragonUI\\Textures\\Minimap\\objecticons" or 'Interface\\Minimap\\ObjectIcons'
+end
 
 -- ============================================================================
 -- MODULE STATE
@@ -1182,9 +1190,11 @@ local function ReplaceBlizzardFrame(frame)
         durabilityFrame._dragonUISetPointHooked = true
     end
 
-    local minimapBattlefieldFrame = MiniMapBattlefieldFrame
-    minimapBattlefieldFrame:ClearAllPoints()
-    minimapBattlefieldFrame:SetPoint("BOTTOMLEFT", 8, 2)
+    local minimapBattlefieldFrame = MiniMapBattlefieldFrame or QueueStatusMinimapButton
+    if minimapBattlefieldFrame then
+        minimapBattlefieldFrame:ClearAllPoints()
+        minimapBattlefieldFrame:SetPoint("BOTTOMLEFT", 8, 2)
+    end
 
     if not isHybridMode then
         -- DragonUI positioning for elements anchored to the border top
@@ -1209,8 +1219,10 @@ local function ReplaceBlizzardFrame(frame)
         minimapMailIconTexture:SetAtlasTexture('Minimap-Mail-Normal', true)
 
         local backgroundTexture = _G[minimapTracking:GetName() .. "Background"]
-        backgroundTexture:SetAllPoints(minimapTracking)
-        backgroundTexture:SetAtlasTexture('Minimap-Tracking-Background', true)
+        if backgroundTexture then
+            backgroundTexture:SetAllPoints(minimapTracking)
+            backgroundTexture:SetAtlasTexture('Minimap-Tracking-Background', true)
+        end
 
         local minimapTrackingButton = _G[minimapTracking:GetName() .. 'Button']
         minimapTrackingButton:ClearAllPoints()
@@ -1224,7 +1236,9 @@ local function ReplaceBlizzardFrame(frame)
         minimapTrackingButton:RegisterForClicks("LeftButtonUp")
 
         local shineTexture = _G[minimapTrackingButton:GetName() .. "Shine"]
-        shineTexture:SetTexture(nil)
+        if shineTexture then
+            shineTexture:SetTexture(nil)
+        end
 
         local normalTexture = minimapTrackingButton:GetNormalTexture() or minimapTrackingButton:CreateTexture(nil, "BORDER")
         normalTexture:SetAllPoints(minimapTrackingButton)
@@ -1261,16 +1275,28 @@ local function ReplaceBlizzardFrame(frame)
     end
 
     -- POI (Point of Interest) Custom Textures
-    minimapFrame:SetStaticPOIArrowTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-static")
-    minimapFrame:SetCorpsePOIArrowTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-corpse")
-    minimapFrame:SetPOIArrowTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-guard")
-    minimapFrame:SetPlayerTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-player")
+    if minimapFrame.SetStaticPOIArrowTexture then
+        minimapFrame:SetStaticPOIArrowTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-static")
+    end
+    if minimapFrame.SetCorpsePOIArrowTexture then
+        minimapFrame:SetCorpsePOIArrowTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-corpse")
+    end
+    if minimapFrame.SetPOIArrowTexture then
+        minimapFrame:SetPOIArrowTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-guard")
+    end
+    if minimapFrame.SetPlayerTexture then
+        minimapFrame:SetPlayerTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-player")
+    end
 
-    -- Player arrow size (configurable)
+    -- Player arrow size (configurable; SetPlayerTextureHeight/Width removed in 4.0)
     local playerArrowSize = addon.db and addon.db.profile and addon.db.profile.minimap and
                                 addon.db.profile.minimap.player_arrow_size or 16
-    minimapFrame:SetPlayerTextureHeight(playerArrowSize)
-    minimapFrame:SetPlayerTextureWidth(playerArrowSize)
+    if minimapFrame.SetPlayerTextureHeight then
+        minimapFrame:SetPlayerTextureHeight(playerArrowSize)
+    end
+    if minimapFrame.SetPlayerTextureWidth then
+        minimapFrame:SetPlayerTextureWidth(playerArrowSize)
+    end
 
     -- Blip texture (configurable: new DragonUI icons vs old Blizzard icons)
     local useNewBlipStyle = addon.db and addon.db.profile and addon.db.profile.minimap and
@@ -1279,8 +1305,7 @@ local function ReplaceBlizzardFrame(frame)
         useNewBlipStyle = true -- Default to new style
     end
 
-    local blipTexture = useNewBlipStyle and "Interface\\AddOns\\DragonUI\\Textures\\Minimap\\objecticons" or
-                            'Interface\\Minimap\\ObjectIcons'
+    local blipTexture = GetMinimapBlipTexture(useNewBlipStyle)
     minimapFrame:SetBlipTexture(blipTexture)
 
     -- =====================================================================
@@ -1297,18 +1322,25 @@ local function ReplaceBlizzardFrame(frame)
                                addon.db.profile.minimap.blip_skin
             if useNew == nil then useNew = true end
 
-            local tex = useNew and "Interface\\AddOns\\DragonUI\\Textures\\Minimap\\objecticons" or
-                            'Interface\\Minimap\\ObjectIcons'
+            local tex = GetMinimapBlipTexture(useNew)
 
             MinimapModule._settingBlipTexture = true
             Minimap:SetBlipTexture(tex)
             MinimapModule._settingBlipTexture = false
 
             -- Re-apply POI textures (Carbonite resets these on init)
-            Minimap:SetStaticPOIArrowTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-static")
-            Minimap:SetCorpsePOIArrowTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-corpse")
-            Minimap:SetPOIArrowTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-guard")
-            Minimap:SetPlayerTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-player")
+            if Minimap.SetStaticPOIArrowTexture then
+                Minimap:SetStaticPOIArrowTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-static")
+            end
+            if Minimap.SetCorpsePOIArrowTexture then
+                Minimap:SetCorpsePOIArrowTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-corpse")
+            end
+            if Minimap.SetPOIArrowTexture then
+                Minimap:SetPOIArrowTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-guard")
+            end
+            if Minimap.SetPlayerTexture then
+                Minimap:SetPlayerTexture("Interface\\AddOns\\DragonUI\\Textures\\Minimap\\poi-player")
+            end
             -- Only re-apply mask if not in hybrid mode (SexyMap controls the mask/shape)
             local hybridCheck = MinimapModule.sexyMapHybridMode
                 or (addon.db and addon.db.profile and addon.db.profile.modules
@@ -1327,8 +1359,8 @@ local function ReplaceBlizzardFrame(frame)
             if MinimapModule._settingBlipTexture then
                 return origSetBlipTexture(self, texture)
             end
-            -- If module is active with custom blip skin, block external changes
-            if IsModuleEnabled() and MinimapModule.applied then
+            -- If module is active with custom blip skin, block external changes (3.3.5a only)
+            if not IS_MOP and IsModuleEnabled() and MinimapModule.applied then
                 local useNew = addon.db and addon.db.profile and addon.db.profile.minimap
                                    and addon.db.profile.minimap.blip_skin
                 if useNew then
@@ -1562,8 +1594,10 @@ local function ReplaceBlizzardFrame(frame)
                     MiniMapTrackingIcon:SetPoint('CENTER', MiniMapTracking, 'CENTER', TrackingPlateCenter())
                 end
             elseif button == "RightButton" and self:IsMouseOver() then
-                SetTracking()
-                MinimapModule:UpdateTrackingIcon()
+                if not IS_MOP and SetTracking then
+                    SetTracking()
+                    MinimapModule:UpdateTrackingIcon()
+                end
             end
         end)
 
@@ -1576,7 +1610,25 @@ local function ReplaceBlizzardFrame(frame)
                 -- Blizzard's ANCHOR_RIGHT lays the tooltip over the icon and the zone bar; Retail opens it left.
                 GameTooltip:SetOwner(self, "ANCHOR_NONE")
                 GameTooltip:SetPoint("TOPRIGHT", MiniMapTracking, "TOPLEFT", -2, 0)
-                GameTooltip:SetTracking()
+                if GameTooltip.SetTracking then
+                    GameTooltip:SetTracking()
+                else
+                    GameTooltip:SetText(TRACKING or "Tracking", 1, 1, 1)
+                    if GetNumTrackingTypes and GetTrackingInfo then
+                        local any = false
+                        for i = 1, GetNumTrackingTypes() do
+                            local name, _, active = GetTrackingInfo(i)
+                            if active and name then
+                                GameTooltip:AddLine(name, 1, 0.82, 0)
+                                any = true
+                            end
+                        end
+                        if not any and MINIMAP_TRACKING_NONE then
+                            GameTooltip:AddLine(MINIMAP_TRACKING_NONE, 0.6, 0.6, 0.6)
+                        end
+                    end
+                    GameTooltip:Show()
+                end
             end)
         end
 
@@ -1931,6 +1983,7 @@ local BLIZZARD_MINIMAP_BUTTONS = {
     ['TimeManagerClockButton'] = true,
     ['MiniMapInstanceDifficulty'] = true,
     ['MiniMapLFGFrame'] = true,   -- dungeon eye -has its own styling, skip skin
+    ['QueueStatusMinimapButton'] = true, -- 5.4.8 dungeon/PvP eye
     ['MiniMapVoiceChatFrame'] = true,
     ['MiniMapVoiceChatFrameIcon'] = true,
     ['DragonUI_MinimapSettingsButton'] = true,
@@ -2535,6 +2588,7 @@ function MinimapModule:UpdateTrackingIcon()
             and IsSexyMapHybridModeValue(addon.db.profile.modules.minimap.sexymap_mode))
     if isHybridMode then return end
 
+    if not GetTrackingTexture then return end
     local texture = GetTrackingTexture()
 
     local useOldStyle = addon.db and addon.db.profile and addon.db.profile.minimap and
@@ -3014,8 +3068,7 @@ local function ApplyBlipTextureForFadeVisibility(shouldShow)
     if not settings then return end
     local texture
     if shouldShow then
-        texture = settings.blip_skin and "Interface\\AddOns\\DragonUI\\Textures\\Minimap\\objecticons"
-            or 'Interface\\Minimap\\ObjectIcons'
+        texture = GetMinimapBlipTexture(settings.blip_skin)
     else
         texture = "Interface\\AddOns\\DragonUI\\Textures\\Minimap\\blip_blank"
     end
@@ -3296,8 +3349,7 @@ function MinimapModule:UpdateSettings()
             useNewBlipStyle = true -- Default to new style
         end
 
-        local blipTexture = useNewBlipStyle and "Interface\\AddOns\\DragonUI\\Textures\\Minimap\\objecticons" or
-                                'Interface\\Minimap\\ObjectIcons'
+        local blipTexture = GetMinimapBlipTexture(useNewBlipStyle)
         -- Use re-entrancy guard to avoid triggering our own SetBlipTexture hook
         MinimapModule._settingBlipTexture = true
         Minimap:SetBlipTexture(blipTexture)
@@ -3305,8 +3357,8 @@ function MinimapModule:UpdateSettings()
 
         local playerArrowSize = addon.db.profile.minimap.player_arrow_size
         if playerArrowSize then
-            Minimap:SetPlayerTextureHeight(playerArrowSize)
-            Minimap:SetPlayerTextureWidth(playerArrowSize)
+            if Minimap.SetPlayerTextureHeight then Minimap:SetPlayerTextureHeight(playerArrowSize) end
+            if Minimap.SetPlayerTextureWidth then Minimap:SetPlayerTextureWidth(playerArrowSize) end
         end
     end
 
@@ -3362,8 +3414,8 @@ local function SetShowClockCVar(enabled)
 
     local desired = enabled and "1" or "0"
     local current = GetCVar("showClock")
-    if current ~= desired then
-        SetCVar("showClock", desired)
+    if current ~= nil and current ~= desired then
+        pcall(SetCVar, "showClock", desired)
     end
 end
 
@@ -3590,15 +3642,14 @@ function MinimapModule:ApplyAllSettings()
 
     --  APPLY BLIP TEXTURE (NEW VS OLD STYLE)
     if settings.blip_skin ~= nil and Minimap then
-        local blipTexture = settings.blip_skin and "Interface\\AddOns\\DragonUI\\Textures\\Minimap\\objecticons" or
-                                'Interface\\Minimap\\ObjectIcons'
+        local blipTexture = GetMinimapBlipTexture(settings.blip_skin)
         Minimap:SetBlipTexture(blipTexture)
     end
 
     --  APPLY PLAYER ARROW SIZE
     if settings.player_arrow_size and Minimap then
-        Minimap:SetPlayerTextureHeight(settings.player_arrow_size)
-        Minimap:SetPlayerTextureWidth(settings.player_arrow_size)
+        if Minimap.SetPlayerTextureHeight then Minimap:SetPlayerTextureHeight(settings.player_arrow_size) end
+        if Minimap.SetPlayerTextureWidth then Minimap:SetPlayerTextureWidth(settings.player_arrow_size) end
     end
 
     UpdateCornerIconsPosition()
