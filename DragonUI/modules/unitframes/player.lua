@@ -112,9 +112,12 @@ local HEALTH_EVENTS = {
     UNIT_MAXHEALTH = true
 }
 
--- 3.3.5a has no UNIT_POWER/UNIT_MAXPOWER; power changes fire one event per power token.
+-- 5.4.8 uses UNIT_POWER/UNIT_MAXPOWER (kept alongside legacy 3.3.5a tokens for safety).
 local POWER_EVENTS = {
     UNIT_DISPLAYPOWER = true,
+    UNIT_POWER = true,
+    UNIT_MAXPOWER = true,
+    UNIT_POWER_FREQUENT = true,
     UNIT_MANA = true,
     UNIT_RAGE = true,
     UNIT_FOCUS = true,
@@ -1004,7 +1007,7 @@ local function UpdateGroupIndicator()
 
     groupIndicatorFrame:Hide()
 
-    local numRaidMembers = GetNumRaidMembers()
+    local numRaidMembers = (IsInRaid and IsInRaid()) and GetNumGroupMembers() or (GetNumRaidMembers and GetNumRaidMembers() or 0)
     if numRaidMembers == 0 then
         return
     end
@@ -3480,8 +3483,10 @@ local function SetupPlayerEvents()
 
         LFG_ROLE_UPDATE = UpdatePlayerRoleIcon,
         PLAYER_ROLES_ASSIGNED = UpdatePlayerRoleIcon,
-        PARTY_MEMBERS_CHANGED = UpdatePlayerRoleIcon,
-        RAID_ROSTER_UPDATE = UpdateGroupIndicator,
+        GROUP_ROSTER_UPDATE = function()
+            UpdatePlayerRoleIcon()
+            UpdateGroupIndicator()
+        end,
 
         UNIT_AURA = function(unit)
             if unit == "player" then
@@ -3554,7 +3559,7 @@ local function SetupPlayerEvents()
                     PlayerFrameHealthBar:GetScript("OnEvent")(PlayerFrameHealthBar, "UNIT_HEALTH", "player")
                 end
                 if PlayerFrameManaBar then
-                    PlayerFrameManaBar:GetScript("OnEvent")(PlayerFrameManaBar, "UNIT_MANA", "player")
+                    PlayerFrameManaBar:GetScript("OnEvent")(PlayerFrameManaBar, "UNIT_POWER", "player")
                     -- FIX: Restore white tint for texture purity
                     UpdateManaBarColor(PlayerFrameManaBar)
                 end

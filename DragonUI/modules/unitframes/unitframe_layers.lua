@@ -100,22 +100,31 @@ end
 
 -- Unclamped amounts: all incoming heals, the player's own casted heals on this unit, total absorb.
 local function incomingFor(unit)
-    local guid = unit and UnitGUID(unit)
-    if not guid then return 0, 0, 0 end
+    if not unit or not UnitExists(unit) then return 0, 0, 0 end
     local all, mine, shield = 0, 0, 0
-    local hc = kit.heal
-    if hc then
-        local horizon = GetTime() + PREDICT_HORIZON
-        all = hc:GetHealAmount(guid, hc.ALL_HEALS, horizon) or 0
-        -- A nil caster GUID would make GetHealAmount sum every caster's heals.
-        local me = UnitGUID("player")
-        if me then
-            mine = hc:GetHealAmount(guid, hc.CASTED_HEALS, horizon, me) or 0
+    if UnitGetIncomingHeals then
+        all = UnitGetIncomingHeals(unit) or 0
+        mine = UnitGetIncomingHeals(unit, "player") or 0
+    else
+        local guid = UnitGUID(unit)
+        local hc = guid and kit.heal
+        if hc then
+            local horizon = GetTime() + PREDICT_HORIZON
+            all = hc:GetHealAmount(guid, hc.ALL_HEALS, horizon) or 0
+            local me = UnitGUID("player")
+            if me then
+                mine = hc:GetHealAmount(guid, hc.CASTED_HEALS, horizon, me) or 0
+            end
         end
     end
-    local am = kit.absorb
-    if am and am.Unit_Total then
-        shield = am.Unit_Total(guid) or 0
+    if UnitGetTotalAbsorbs then
+        shield = UnitGetTotalAbsorbs(unit) or 0
+    else
+        local guid = UnitGUID(unit)
+        local am = guid and kit.absorb
+        if am and am.Unit_Total then
+            shield = am.Unit_Total(guid) or 0
+        end
     end
     return all, mine, shield
 end
@@ -483,6 +492,12 @@ local function attach(frame)
     end
 
     frame:RegisterEvent("UNIT_MAXHEALTH")
+    if UnitGetIncomingHeals then
+        frame:RegisterEvent("UNIT_HEAL_PREDICTION")
+    end
+    if UnitGetTotalAbsorbs then
+        frame:RegisterEvent("UNIT_ABSORB_AMOUNT_CHANGED")
+    end
     if addon.RegisterUnitEventSafe then
         addon.RegisterUnitEventSafe(frame, "UNIT_AURA", unit)
     else

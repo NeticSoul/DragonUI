@@ -14,6 +14,10 @@ UF.TargetStyle = {}
 
 -- 3.3.5a has no UNIT_POWER/UNIT_MAXPOWER; power changes fire one event per power token.
 local POWER_EVENTS = {
+    UNIT_POWER = true,
+    UNIT_MAXPOWER = true,
+    UNIT_POWER_FREQUENT = true,
+    UNIT_DISPLAYPOWER = true,
     UNIT_MANA = true,
     UNIT_RAGE = true,
     UNIT_FOCUS = true,

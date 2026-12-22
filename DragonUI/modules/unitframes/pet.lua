@@ -158,7 +158,7 @@ local function ConfigureCombatMode()
     texture:SetVertexColor(1.0, 0.0, 0.0, 1.0)  -- Initial color
     texture:SetBlendMode("ADD")
     texture:SetAlpha(0.8)  -- Fixed alpha
-    texture:SetDrawLayer("OVERLAY", 9)
+    texture:SetDrawLayer("OVERLAY", 6)
     
     --  RESET TIMER
     combatPulseTimer = 0
@@ -196,7 +196,7 @@ local function ConfigurePetThreatGlow()
     -- Alpha, not Hide: UnitFrame_UpdateThreatIndicator owns Show/Hide and the threat color.
     local config = addon.db and addon.db.profile.unitframe.pet
     threatFlash:SetAlpha((config and config.enableThreatGlow == false) and 0 or 1)
-    threatFlash:SetDrawLayer("OVERLAY", 10)
+    threatFlash:SetDrawLayer("OVERLAY", 7)
 end
 -- The border sits on PetFrameHealthBar, a child frame, so PetFrame's own glows drew under it; Forever draws them over.
 local function RaisePetGlows()

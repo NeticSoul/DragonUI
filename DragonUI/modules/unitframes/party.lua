@@ -292,11 +292,13 @@ local function IsHidePartyInRaidEnabled()
 end
 
 local function ShouldHidePartyFramesInRaid()
-    return (GetNumRaidMembers and GetNumRaidMembers() > 0) and IsHidePartyInRaidEnabled()
+    local inRaid = (IsInRaid and IsInRaid()) or (GetNumRaidMembers and GetNumRaidMembers() > 0)
+    return inRaid and IsHidePartyInRaidEnabled()
 end
 
 local function ShouldPartyFramesBeVisible()
-    if GetNumPartyMembers() == 0 then
+    local partyCount = GetNumSubgroupMembers and GetNumSubgroupMembers() or (GetNumPartyMembers and GetNumPartyMembers() or 0)
+    if partyCount == 0 then
         return false
     end
 
@@ -343,7 +345,7 @@ local function HidePartyFramesTest()
         local frame = _G['PartyMemberFrame' .. i]
         if frame and not UnitExists("party" .. i) then
             frame:Hide()
-            if not GetPartyMember(i) then
+            if not (GetPartyMember and GetPartyMember(i)) and not UnitExists("party" .. i) then
                 local name = _G[frame:GetName() .. 'Name']
                 local portrait = _G[frame:GetName() .. 'Portrait']
                 if name then
@@ -1721,7 +1723,7 @@ function PartyFrames:UpdateEditorPreview()
         local frame = _G['PartyMemberFrame' .. i]
         if frame then
             -- Blizzard decides by GetPartyMember, and UnitExists can briefly return false.
-            if UnitExists("party" .. i) or GetPartyMember(i) then
+            if UnitExists("party" .. i) or (GetPartyMember and GetPartyMember(i)) then
                 frame:Show()
             elseif GetSettings().always_hidden then
                 frame:Hide()
@@ -1893,7 +1895,7 @@ local function SetupPartyHooks()
     hooksecurefunc("PartyMemberFrame_OnEvent", function(frame, event, eventUnit)
         -- 3.3.5a shows the role icon only on PARTY_MEMBERS_CHANGED, which a /reload never fires.
         if event == "PLAYER_ENTERING_WORLD" then
-            if GetPartyMember(frame:GetID()) then
+            if (GetPartyMember and GetPartyMember(frame:GetID())) or UnitExists("party" .. frame:GetID()) then
                 PartyMemberFrame_UpdateAssignedRoles(frame)
             end
             return
@@ -2216,8 +2218,7 @@ end)
 -- These events force a full texture refresh to recover from that state.
 
 local recoveryFrame = CreateFrame("Frame")
-recoveryFrame:RegisterEvent("PARTY_MEMBERS_CHANGED")   -- Party composition changes (join/leave/role swap)
-recoveryFrame:RegisterEvent("RAID_ROSTER_UPDATE")
+recoveryFrame:RegisterEvent("GROUP_ROSTER_UPDATE")     -- 5.4.8 unified party/raid roster changes
 recoveryFrame:RegisterEvent("PLAYER_ENTERING_WORLD")   -- Recovery after reload/zone transitions
 recoveryFrame:RegisterEvent("PLAYER_ALIVE")             -- Player resurrects (accept rez or spirit healer)
 recoveryFrame:RegisterEvent("PLAYER_UNGHOST")           -- Player returns from ghost form
@@ -2246,7 +2247,7 @@ recoveryFrame:SetScript("OnEvent", function(self, event, unit)
     end
 
     -- Roster transitions can change protected visibility, so defer reconciliation in combat.
-    if event == "PARTY_MEMBERS_CHANGED" or event == "RAID_ROSTER_UPDATE" then
+    if event == "GROUP_ROSTER_UPDATE" or event == "PARTY_MEMBERS_CHANGED" or event == "RAID_ROSTER_UPDATE" then
         -- Skip refresh while editor mode is active (test frames are intentionally shown)
         if addon.EditorMode and addon.EditorMode:IsActive() then
             -- Blizzard blanks empty slots on roster changes, so this waits for its handler.
