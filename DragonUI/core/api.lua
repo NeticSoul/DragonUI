@@ -297,6 +297,11 @@ function addon.CreateUIFrame(width, height, frameName)
         end
     end)
 
+    -- CRITICAL (WoW 4.0+/5.4.8): SetScript("OnMouseDown"/"OnDragStart") implicitly re-enables mouse!
+    -- Must disable mouse AFTER setting scripts so invisible FULLSCREEN editor overlays don't eat clicks.
+    frame:EnableMouse(false)
+    frame:SetMovable(false)
+
     frame:SetFrameLevel(100)
     frame:SetFrameStrata('FULLSCREEN')
 
@@ -1562,7 +1567,7 @@ hooksecurefunc("ClearInspectPlayer", function()
 end)
 
 local inspectEventFrame = CreateFrame("Frame")
-inspectEventFrame:RegisterEvent("INSPECT_TALENT_READY")
+inspectEventFrame:RegisterEvent("INSPECT_READY")
 inspectEventFrame:SetScript("OnEvent", function()
     everAnswered = true
     if inspectedGUID then

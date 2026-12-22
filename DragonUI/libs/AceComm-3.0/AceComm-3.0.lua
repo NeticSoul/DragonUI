@@ -57,6 +57,10 @@ function AceComm:RegisterComm(prefix, method)
 		method = "OnCommReceived"
 	end
 
+	if RegisterAddonMessagePrefix and #prefix <= 16 then
+		RegisterAddonMessagePrefix(prefix)
+	end
+
 	return AceComm._RegisterComm(self, prefix, method)	-- created by CallbackHandler
 end
 

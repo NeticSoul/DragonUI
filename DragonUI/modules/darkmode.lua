@@ -228,10 +228,11 @@ end
 -- -----------------------------------------------------------------------
 local function DarkenStanceButtonBorders(tint)
     local frameTint = GetFrameTintValues()
+    local stancePrefix = _G.StanceButton1 and "StanceButton" or "ShapeshiftButton"
     for i = 1, 10 do
-        local button = _G["ShapeshiftButton" .. i]
+        local button = _G[stancePrefix .. i]
         if button then
-            local normal = _G["ShapeshiftButton" .. i .. "NormalTexture"] or (button.GetNormalTexture and button:GetNormalTexture())
+            local normal = _G[stancePrefix .. i .. "NormalTexture"] or (button.GetNormalTexture and button:GetNormalTexture())
             DarkenButtonFrame(button, normal, frameTint)
             if button.background and button.background:GetObjectType() == "Texture" then
                 DarkenTexture(button.background, tint)
@@ -711,9 +712,13 @@ local function DarkenMicroMenuBorders(tint)
         "TalentMicroButton",
         "AchievementMicroButton",
         "QuestLogMicroButton",
+        "GuildMicroButton",
         "SocialsMicroButton",
         "PVPMicroButton",
         "LFDMicroButton",
+        "CompanionsMicroButton",
+        "EJMicroButton",
+        "StoreMicroButton",
         "MainMenuMicroButton",
         "HelpMicroButton",
     }
@@ -1164,10 +1169,11 @@ local function InstallVertexColorGuards()
     end
 
     -- Stance / Shapeshift NormalTextures
+    local stancePrefix = _G.StanceButton1 and "StanceButton" or "ShapeshiftButton"
     for i = 1, 10 do
-        local normal = _G["ShapeshiftButton" .. i .. "NormalTexture"]
+        local normal = _G[stancePrefix .. i .. "NormalTexture"]
         if not normal then
-            local btn = _G["ShapeshiftButton" .. i]
+            local btn = _G[stancePrefix .. i]
             if btn and btn.GetNormalTexture then normal = btn:GetNormalTexture() end
         end
         if normal and not normal.__DragonUI_VCGuard then

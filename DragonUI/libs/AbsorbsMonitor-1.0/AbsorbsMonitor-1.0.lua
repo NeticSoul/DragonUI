@@ -27,6 +27,9 @@
 
 
 
+-- WoW 5.4.8+ natively provides UnitGetTotalAbsorbs and UNIT_ABSORB_AMOUNT_CHANGED.
+if select(4, GetBuildInfo()) >= 50000 then return end
+
 local AM_Public, upgraded = LibStub:NewLibrary("AbsorbsMonitor-1.0", 90004);
 
 if(not AM_Public) then return; end

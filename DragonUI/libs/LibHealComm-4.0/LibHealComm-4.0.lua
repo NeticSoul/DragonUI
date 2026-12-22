@@ -1,3 +1,6 @@
+-- WoW 5.4.8+ natively provides UnitGetIncomingHeals and UNIT_HEAL_PREDICTION.
+if select(4, GetBuildInfo()) >= 50000 then return end
+
 local major = "LibHealComm-4.0"
 local minor = 66
 assert(LibStub, string.format("%s requires LibStub.", major))

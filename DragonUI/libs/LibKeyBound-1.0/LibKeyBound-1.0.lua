@@ -102,7 +102,7 @@ function LibKeyBound:Initialize()
 
 		-- Okay bindings checkbox
 		local okayBindings = CreateFrame('CheckButton', 'KeyboundDialogOkay', f, 'OptionsButtonTemplate')
-		getglobal(okayBindings:GetName() .. 'Text'):SetText(OKAY)
+		_G[okayBindings:GetName() .. 'Text']:SetText(OKAY)
 
 		okayBindings:SetScript('OnClick', function(self)
 			current = (perChar:GetChecked() and 2) or 1
@@ -133,7 +133,7 @@ function LibKeyBound:Initialize()
 		local resetBindings = CreateFrame('CheckButton', 'KeyboundDialogReset', f, 'OptionsButtonTemplate')
 		-- Make button wider
 		resetBindings:SetWidth(120)
-		getglobal(resetBindings:GetName() .. 'Text'):SetText(L.ResetKeybinds)
+		_G[resetBindings:GetName() .. 'Text']:SetText(L.ResetKeybinds)
 
 		resetBindings:SetScript('OnClick', function(self)
 			if InCombatLockdown() then
@@ -146,7 +146,7 @@ function LibKeyBound:Initialize()
 
 		-- Cancel bindings checkbox
 		local cancelBindings = CreateFrame('CheckButton', 'KeyboundDialogCancel', f, 'OptionsButtonTemplate')
-		getglobal(cancelBindings:GetName() .. 'Text'):SetText(CANCEL)
+		_G[cancelBindings:GetName() .. 'Text']:SetText(CANCEL)
 
 		cancelBindings:SetScript('OnClick', function(self)
 			if InCombatLockdown() then

@@ -85,11 +85,11 @@ end
 
 -- Relics share the ranged slot and UnitRangedDamage still reports a speed for them, so the item decides.
 local function HasRangedWeapon()
-    local link = GetInventoryItemLink("player", RANGED_SLOT)
+    local link = GetInventoryItemLink("player", 16) or GetInventoryItemLink("player", RANGED_SLOT)
     if not link then return false end
     local equipLoc = select(9, GetItemInfo(link))
     if equipLoc then return RANGED_EQUIP[equipLoc] == true end
-    return not RELIC_CLASSES[select(2, UnitClass("player"))]
+    return false
 end
 
 local function RefreshSpeeds()
@@ -337,8 +337,8 @@ end
 -- Events
 -- ---------------------------------------------------------------------------
 
--- 3.3.5a CLEU: timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, ...
-local function OnCombatLog(_, subEvent, srcGUID, _, _, dstGUID, _, _, ...)
+-- 5.4.8 CLEU: timestamp, event, hideCaster, srcGUID, srcName, srcFlags, srcRaidFlags, dstGUID, dstName, dstFlags, dstRaidFlags, ...
+local function OnCombatLog(_, subEvent, _, srcGUID, _, _, _, dstGUID, _, _, _, ...)
     if srcGUID == playerGUID then
         if subEvent == "SWING_DAMAGE" or subEvent == "SWING_MISSED" then
             OnMeleeSwing()

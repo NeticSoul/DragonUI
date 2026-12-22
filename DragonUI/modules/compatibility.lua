@@ -988,8 +988,7 @@ local function RegisterEventsForAddon(addonName, addonInfo)
     end
     
     local eventFrame = CreateFrame("Frame", "DragonUI_Events_" .. addonName)
-    eventFrame:RegisterEvent("RAID_ROSTER_UPDATE")
-    eventFrame:RegisterEvent("PARTY_MEMBERS_CHANGED")
+    eventFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
 
     eventFrame:SetScript("OnEvent", function(self, event)
         if compatibility.raidUpdateHandlers and compatibility.raidUpdateHandlers[addonName] then

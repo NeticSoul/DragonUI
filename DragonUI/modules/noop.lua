@@ -13,10 +13,11 @@ local XP_ART_STEMS = { "MainMenuXPBarTexture", "ReputationXPBarTexture", "Reputa
 local RETIRED_BAR_PARTS = {
     "MainMenuBar", "MainMenuBarArtFrame", "MainMenuBarOverlayFrame", "BonusActionBarFrame",
     "PetActionBarFrame", "ShapeshiftBarFrame", "ShapeshiftBarLeft", "ShapeshiftBarMiddle", "ShapeshiftBarRight",
+    "StanceBarFrame", "StanceBarLeft", "StanceBarMiddle", "StanceBarRight",
 }
 
 local UNMANAGED_POSITION_KEYS = {
-    "MultiBarLeft", "MultiBarRight", "MultiBarBottomLeft", "MultiBarBottomRight", "ShapeshiftBarFrame",
+    "MultiBarLeft", "MultiBarRight", "MultiBarBottomLeft", "MultiBarBottomRight", "ShapeshiftBarFrame", "StanceBarFrame",
     "PossessBarFrame", "PETACTIONBAR_YPOS", "MultiCastActionBarFrame", "MULTICASTACTIONBAR_YPOS",
 }
 
@@ -38,13 +39,16 @@ local function RehomePossessBar()
     PossessBarFrame:ClearAllPoints()
     PossessBarFrame:SetAllPoints(holder)
     PossessBarFrame:EnableMouse(false)
-    for index = 1, NUM_POSSESS_SLOTS do
+    for index = 1, (NUM_POSSESS_SLOTS or 2) do
         local button = _G["PossessButton" .. index]
-        button:ClearAllPoints()
-        button:SetSize(size, size)
-        button:SetFrameLevel(PossessBarFrame:GetFrameLevel() + 1)
-        button:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", (index - 1) * (size + gap), 0)
-        _G["PossessBackground" .. index]:SetAlpha(0)
+        if button then
+            button:ClearAllPoints()
+            button:SetSize(size, size)
+            button:SetFrameLevel(PossessBarFrame:GetFrameLevel() + 1)
+            button:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", (index - 1) * (size + gap), 0)
+        end
+        local bg = _G["PossessBackground" .. index]
+        if bg then bg:SetAlpha(0) end
     end
 end
 
@@ -88,8 +92,8 @@ end
 -- Actual implementation of noop changes (called when not in combat)
 local function ApplyNoopChangesImpl()
     if InCombatLockdown() then return end
-    for _, bar in pairs({ MainMenuBar, PetActionBarFrame, ShapeshiftBarFrame, BonusActionBarFrame }) do
-        bar:EnableMouse(false)
+    for _, bar in pairs({ MainMenuBar, MainMenuBarArtFrame, MainMenuBarOverlayFrame, MainMenuBarMaxLevelBar, PetActionBarFrame, ShapeshiftBarFrame, StanceBarFrame, BonusActionBarFrame }) do
+        if bar then bar:EnableMouse(false) end
     end
     local bonusBar = BonusActionBarFrame
     if bonusBar then
@@ -131,6 +135,13 @@ local function ApplyNoopChangesImpl()
                 -- Its OnEvent is what switches on the Currency tab once a token is earned.
                 if partName == "MainMenuBarArtFrame" then
                     part:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
+                    if not part._duiMouseHooked then
+                        part._duiMouseHooked = true
+                        part:HookScript("OnShow", function(self)
+                            self:EnableMouse(false)
+                            self:SetAlpha(0)
+                        end)
+                    end
                 end
             end
             if partName ~= "MainMenuBar" then
@@ -144,7 +155,7 @@ local function ApplyNoopChangesImpl()
     local vehicleModuleEnabled = addon.db and addon.db.profile
         and addon.db.profile.modules and addon.db.profile.modules.vehicle
         and addon.db.profile.modules.vehicle.enabled
-    if vehicleModuleEnabled then
+    if vehicleModuleEnabled and VehicleMenuBar then
         VehicleMenuBar:UnregisterAllEvents()
         VehicleMenuBar:Hide()
         VehicleMenuBar:SetAlpha(0)

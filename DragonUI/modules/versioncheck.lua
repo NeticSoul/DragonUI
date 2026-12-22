@@ -48,7 +48,7 @@ local COMBAT_SETTLE = 10
 -- Past the login chatter of other addons, so the line isn't buried.
 local NOTICE_DELAY = 20
 
-local GROUP_CHANNELS = { PARTY = true, RAID = true, BATTLEGROUND = true }
+local GROUP_CHANNELS = { PARTY = true, RAID = true, INSTANCE_CHAT = true }
 
 -- ============================================================================
 -- STATE
@@ -140,16 +140,13 @@ end
 
 local function CurrentGroupChannel()
     local _, instanceType = IsInInstance()
-    if instanceType == "pvp" then
-        if GetNumRaidMembers() > 0 or GetNumPartyMembers() > 0 then
-            return "BATTLEGROUND"
-        end
+    if instanceType == "arena" then
         return nil
-    elseif instanceType == "arena" then
-        return nil
-    elseif GetRealNumRaidMembers() > 0 then
+    elseif IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
+        return "INSTANCE_CHAT"
+    elseif IsInRaid() then
         return "RAID"
-    elseif GetRealNumPartyMembers() > 0 then
+    elseif IsInGroup() then
         return "PARTY"
     end
     return nil
@@ -559,12 +556,15 @@ local function StartNetwork()
 end
 
 local NETWORK_EVENTS = {
-    "CHAT_MSG_ADDON", "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD",
+    "CHAT_MSG_ADDON", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD",
     "ZONE_CHANGED_NEW_AREA", "PLAYER_GUILD_UPDATE", "GUILD_ROSTER_UPDATE", "FRIENDLIST_UPDATE",
     "PLAYER_REGEN_ENABLED",
 }
 
 local function SetupEvents()
+    if RegisterAddonMessagePrefix then
+        RegisterAddonMessagePrefix(ADDON_PREFIX)
+    end
     if not eventFrame then
         eventFrame = CreateFrame("Frame", "DragonUI_VersionCheck", UIParent)
         eventFrame:SetScript("OnEvent", function(_frame, event, ...)

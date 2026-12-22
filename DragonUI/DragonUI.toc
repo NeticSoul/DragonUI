@@ -1,6 +1,6 @@
-## Interface: 30300
+## Interface: 50400
 ## Title: |cff1784d1DragonUI|r
-## Notes: |cffcaf7faRetail-inspired modular UI addon for WoW 3.3.5a (WotLK).|r
+## Notes: |cffcaf7faRetail-inspired modular UI addon for WoW 5.4.8 (MoP).|r
 ## Version: 3.0
 ## Author: NeticSoul
 ## SavedVariables: DragonUIDB
