@@ -33,8 +33,16 @@ end
 
 -- Retail shows the spec; 3.3.5a's nearest is the active talent group's tree with the most points.
 function CP.ActiveSpec()
+    if GetSpecialization and GetSpecializationInfo then
+        local specIdx = GetSpecialization()
+        if specIdx then
+            local _, specName, _, icon = GetSpecializationInfo(specIdx)
+            return specName, icon
+        end
+        return nil
+    end
     if not GetNumTalentTabs or not GetTalentTabInfo then return nil end
-    local group = GetActiveTalentGroup and GetActiveTalentGroup(false, false) or 1
+    local group = (GetActiveSpecGroup and GetActiveSpecGroup(false, false)) or (GetActiveTalentGroup and GetActiveTalentGroup(false, false)) or 1
     local name, icon, most = nil, nil, 0
     for tab = 1, GetNumTalentTabs(false, false) or 0 do
         local treeName, texture, points = GetTalentTabInfo(tab, false, false, group)

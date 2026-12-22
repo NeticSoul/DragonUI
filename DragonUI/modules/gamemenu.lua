@@ -237,8 +237,10 @@ end
 
 local function OpenDragonUIConfig()
     local menuHost = GetMenuHostFrame()
-    if menuHost then
-        HideUIPanel(menuHost)
+    if menuHost and menuHost:IsShown() then
+        -- Hide directly instead of HideUIPanel to avoid tainting UIParent's center panel slot on 5.4.8
+        -- (which otherwise causes VoiceChatTalkers:Hide() ADDON_ACTION_BLOCKED on subsequent Esc presses in combat).
+        menuHost:Hide()
     end
 
     if addon and addon.ToggleOptionsUI then

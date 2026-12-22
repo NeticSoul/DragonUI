@@ -298,7 +298,7 @@ end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
-events:RegisterEvent("KNOWN_CURRENCY_TYPES_UPDATE")
+events:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
 events:SetScript("OnEvent", refresh)
 
 CP:RegisterBuilder("currencypane", build)

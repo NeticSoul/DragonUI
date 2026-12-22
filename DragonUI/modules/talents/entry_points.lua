@@ -221,6 +221,8 @@ end
 -- Lifecycle ---------------------------------------------------------------------------------------
 
 local function apply()
+    -- MoP (5.0+) replaced 3-tree talents with Specializations + 6-tier Talents; keep native Blizzard_TalentUI.
+    if (select(4, GetBuildInfo()) or 0) >= 50000 then return end
     if TM.applied or not IsLoggedIn() or not addon:IsModuleEnabled("talents") then return end
     ns.BuildWindow()
     TM.initialized = true

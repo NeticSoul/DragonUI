@@ -21,7 +21,7 @@ local owner, hooked
 -- Menu rows ---------------------------------------------------------------------------------------
 
 local function rankTip(tip, entry)
-    tip:SetSpell(entry.rank.index, "spell")
+    if tip.SetSpellBookItem then tip:SetSpellBookItem(entry.rank.index, "spell") else tip:SetSpell(entry.rank.index, "spell") end
     Book.MarkBars(entry.rank, tip:GetOwner())
 end
 

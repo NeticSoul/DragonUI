@@ -63,7 +63,7 @@ function Book.PetBook()
 end
 
 function Book.ReadSlot(index, book)
-    local name, sub = GetSpellName(index, book)
+    local name, sub = (GetSpellBookItemName or GetSpellName)(index, book)
     local texture = name and GetSpellTexture(index, book)
     if not texture then return nil end
     local entry = {
@@ -96,7 +96,7 @@ local function lowerRanks(entry, firstSlot)
     if not isRankText(entry.sub) then return end
     local ranks = {}
     for slot = entry.index - 1, firstSlot, -1 do
-        local name, rank = GetSpellName(slot, "spell")
+        local name, rank = (GetSpellBookItemName or GetSpellName)(slot, "spell")
         if name ~= entry.name then break end
         if isRankText(rank) then
             ranks[#ranks + 1] = {
@@ -115,6 +115,10 @@ end
 -- The client already knows the top-rank slots; rank text differs by locale and is never read.
 function Book.ReadTab(tab, allRanks)
     local _, _, offset, count, topOffset, topCount = GetSpellTabInfo(tab)
+    offset = offset or 0
+    count = count or 0
+    local hasRanks = type(topOffset) == "number" and type(topCount) == "number" and type(GetKnownSlotFromHighestRankSlot) == "function"
+    if not hasRanks then allRanks = true end
     local firstSlot = offset + 1
     if not allRanks then offset, count = topOffset, topCount end
     local shelf = {}
@@ -284,7 +288,7 @@ local skillNames = {}
 local function knownSkill(spellID, filters)
     if not filters.skillsRead then
         filters.skillsRead = true
-        for line = 1, GetNumSkillLines() do
+        for line = 1, (GetNumSkillLines and GetNumSkillLines() or 0) do
             local name, isHeader = GetSkillLineInfo(line)
             if name and not isHeader then skillNames[name] = true end
         end
@@ -495,7 +499,8 @@ function Book.ClassSections(filters)
     end
     for _, shelf in ipairs(shelves) do
         for tree = 1, 3 do
-            if not shelf.tree and not placed[tree] and shelf.title == GetTalentTabInfo(tree) then
+            local treeTitle = (GetSpecializationInfo and select(2, GetSpecializationInfo(tree))) or (GetTalentTabInfo and GetTalentTabInfo(tree))
+            if not shelf.tree and not placed[tree] and treeTitle and shelf.title == treeTitle then
                 shelf.tree, placed[tree] = tree, true
             end
         end
@@ -510,7 +515,8 @@ function Book.ClassSections(filters)
                     break
                 end
             end
-            table.insert(shelves, position, { tree = tree, title = (GetTalentTabInfo(tree)), learned = {} })
+            local treeTitle = (GetSpecializationInfo and select(2, GetSpecializationInfo(tree))) or (GetTalentTabInfo and GetTalentTabInfo(tree)) or ""
+            table.insert(shelves, position, { tree = tree, title = treeTitle, learned = {} })
         end
     end
     local sections = {}

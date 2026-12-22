@@ -57,7 +57,7 @@ end
 
 -- After a book change the recorded slot may hold another spell; identity is spellID or pet name.
 local function sameSpell(entry, index)
-    if entry.book == "pet" then return GetSpellName(index, "pet") == entry.name end
+    if entry.book == "pet" then return (GetSpellBookItemName or GetSpellName)(index, "pet") == entry.name end
     return Book.LinkSpellID(GetSpellLink(index, "spell")) == entry.spellID
 end
 
@@ -215,9 +215,13 @@ local function buildCard(slot)
 
     card.extras = { card.sweep, card.corners, card.sparks, card.glow }
     Book.BuildRankButton(card)
+    card:RegisterForDrag("LeftButton")
     card:SetScript("OnEnter", Book.CardEnter)
     card:SetScript("OnLeave", Book.CardLeave)
     card:SetScript("OnClick", Book.CardClick)
+    card:SetScript("OnDragStart", function(self)
+        if self.entry then Book.PickUp(self.entry) end
+    end)
 
     if slot == 1 then
         card.name:SetText("Wg")
@@ -342,10 +346,15 @@ local function paintStates(card, jobs)
         end
     end
     if jobs.selection then
-        if fresh then
-            card.selected = IsSelectedSpell(entry.index, entry.book) and true or false
+        local isSelected = IsSelectedSpellBookItem or IsSelectedSpell
+        if isSelected then
+            if fresh then
+                card.selected = isSelected(entry.index, entry.book) and true or false
+            else
+                card.selected = isSelected(entry.name) and true or false
+            end
         else
-            card.selected = IsSelectedSpell(entry.name) and true or false
+            card.selected = false
         end
         paintHover(card)
     end
@@ -536,7 +545,11 @@ function Book.CardEnter(card)
     if shown.grey then
         greyTooltip(shown)
     elseif indexHolds(card) then
-        keepFresh = tip:SetSpell(shown.index, shown.book)
+        if tip.SetSpellBookItem then
+            keepFresh = tip:SetSpellBookItem(shown.index, shown.book)
+        elseif tip.SetSpell then
+            keepFresh = tip:SetSpell(shown.index, shown.book)
+        end
     elseif shown.spellID then
         tip:SetHyperlink("spell:" .. shown.spellID)
     else
@@ -582,7 +595,7 @@ function Book.InsertLink(entry)
     if macros and macros:IsShown() then
         if entry.passive then return end
         local name, sub = entry.name, entry.sub
-        if index then name, sub = GetSpellName(index, entry.book) end
+        if index then name, sub = (GetSpellBookItemName or GetSpellName)(index, entry.book) end
         if sub and sub ~= "" then name = name .. "(" .. sub .. ")" end
         ChatEdit_InsertLink(name)
         return
@@ -601,7 +614,7 @@ function Book.PickUp(entry)
     if Book.Locked() or not entry or entry.grey or entry.passive then return end
     local index = liveIndex(entry)
     if not index then return end
-    PickupSpell(index, entry.book)
+    (PickupSpellBookItem or PickupSpell)(index, entry.book)
     Book.NotePickup(index, entry.book)
 end
 
@@ -644,5 +657,11 @@ end
 function Book.SlotDragged(slot)
     local card = cards[slot:GetID()]
     local entry = card and card.entry
-    if entry and not entry.grey then Book.NotePickup(entry.index, entry.book) end
+    if entry and not entry.grey then
+        if not InCombatLockdown() and not GetCursorInfo() then
+            Book.PickUp(entry)
+            return
+        end
+        Book.NotePickup(entry.index, entry.book)
+    end
 end

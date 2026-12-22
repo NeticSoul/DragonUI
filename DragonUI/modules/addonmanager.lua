@@ -918,7 +918,10 @@ local function AddMenuButton()
 
     menuBtn:SetScript("OnClick", function()
         PlaySound("igMainMenuOption")
-        HideUIPanel(GameMenuFrame)
+        -- Hide directly instead of HideUIPanel to avoid tainting UIParent's center panel slot on 5.4.8.
+        if GameMenuFrame and GameMenuFrame:IsShown() then
+            GameMenuFrame:Hide()
+        end
         if AddonListFrame and AddonListFrame:IsShown() then return end
         if not AddonListFrame then BuildWindow() end
 

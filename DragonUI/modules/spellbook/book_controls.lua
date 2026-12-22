@@ -385,7 +385,7 @@ local MENU, fillMenu = {}, nil
 local BASE = {
     { text = tr["Spellbook settings"], isTitle = true },
     checkItem(tr["Show All Ranks"], allRanksOn, function()
-        SetCVar("ShowAllSpellRanks", allRanksOn() and "0" or "1")
+        if GetCVar("ShowAllSpellRanks") ~= nil then pcall(SetCVar, "ShowAllSpellRanks", allRanksOn() and "0" or "1") end
     end),
     checkItem(tr["Hide Passives"], function() return Book.Config().hidePassives end, function(profile)
         profile.hidePassives = not profile.hidePassives

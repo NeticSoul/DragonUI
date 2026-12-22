@@ -194,8 +194,16 @@ end
 
 -- The talent frame's spec-tab rule: the icon of the tree with the most points.
 local function specIcon(group)
+    if GetSpecialization and GetSpecializationInfo then
+        local specIdx = GetSpecialization(false, false, group)
+        if specIdx then
+            local _, _, _, texture = GetSpecializationInfo(specIdx)
+            if texture then return texture end
+        end
+        return NO_POINTS_SPEC_ICON
+    end
     local icon, most = NO_POINTS_SPEC_ICON, 0
-    for tab = 1, GetNumTalentTabs(false, false) or 0 do
+    for tab = 1, (GetNumTalentTabs and GetNumTalentTabs(false, false) or 0) do
         local _, texture, points = GetTalentTabInfo(tab, false, false, group)
         if (points or 0) > most then icon, most = texture, points end
     end
@@ -304,7 +312,7 @@ local function buildSpecSection(popup)
 end
 
 local function syncSpecSection(popup, name)
-    local groups = GetNumTalentGroups and GetNumTalentGroups(false, false) or 1
+    local groups = (GetNumSpecGroups and GetNumSpecGroups(false, false)) or (GetNumTalentGroups and GetNumTalentGroups(false, false)) or 1
     if groups < 2 then
         if specSection then specSection:Hide() end
         popup:SetHeight(PICKER_H)
@@ -494,7 +502,7 @@ local function openSetMenu(row)
         },
     }
     -- Without dual specialization there is no swap to equip on.
-    local groups = GetNumTalentGroups and GetNumTalentGroups(false, false) or 1
+    local groups = (GetNumSpecGroups and GetNumSpecGroups(false, false)) or (GetNumTalentGroups and GetNumTalentGroups(false, false)) or 1
     if groups > 1 then
         entries[#entries + 1] = { text = L["Assign To:"], isTitle = true }
         for group = 1, groups do
@@ -833,7 +841,7 @@ local specEvents = CreateFrame("Frame")
 specEvents:RegisterEvent("PLAYER_LOGIN")
 specEvents:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
 specEvents:SetScript("OnEvent", function(_, event)
-    local group = GetActiveTalentGroup and GetActiveTalentGroup()
+    local group = (GetActiveSpecGroup and GetActiveSpecGroup()) or (GetActiveTalentGroup and GetActiveTalentGroup())
     -- Only a real swap equips: the login value is just the baseline to compare against.
     if event == "PLAYER_LOGIN" or not group or group == activeGroup then
         activeGroup = group

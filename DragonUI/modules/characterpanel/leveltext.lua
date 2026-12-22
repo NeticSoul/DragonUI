@@ -27,9 +27,22 @@ local function specAndClass(classDisplay)
 end
 
 local function levelString()
+    local level = UnitLevel("player") or 1
+    local race = UnitRace("player") or ""
     local classDisplay, classFile = UnitClass("player")
-    return string.format(PLAYER_LEVEL, UnitLevel("player") or 1, UnitRace("player") or "",
-                         classColored(specAndClass(classDisplay or ""), classFile))
+    local colored = classColored(specAndClass(classDisplay or ""), classFile)
+    local fmt = PLAYER_LEVEL_NO_SPEC or PLAYER_LEVEL
+    local ok, result = pcall(string.format, fmt, level, race, colored)
+    if ok and result then
+        return result
+    end
+    -- Fallback if PLAYER_LEVEL expects 4 placeholders (level, race, spec, class)
+    local spec = (CP.ActiveSpec and CP.ActiveSpec()) or ""
+    ok, result = pcall(string.format, PLAYER_LEVEL, level, race, classColored(spec, classFile), classColored(classDisplay or "", classFile))
+    if ok and result then
+        return result
+    end
+    return string.format("%s %s %s", tostring(level), race, colored)
 end
 
 -- Retail lifts the level line from -42 to -36 when a second line shows under it, centring the pair.

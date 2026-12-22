@@ -82,7 +82,7 @@ local function actionSpells(action)
     if kind ~= "spell" then return nil end
     local id, name, rank = tonumber(spellID), nil, nil
     if id then name, rank = GetSpellInfo(id) end
-    if not name then name, rank = GetSpellName(index, "spell") end
+    if not name then name, rank = (GetSpellBookItemName or GetSpellName)(index, "spell") end
     if not name then return nil end
     local spells = {}
     noteExact(spells, name, rank)
@@ -230,14 +230,14 @@ end
 local function resolve(a, b)
     local name, rank, index, book
     if b then
-        name, rank = GetSpellName(b, a)
+        name, rank = (GetSpellBookItemName or GetSpellName)(b, a)
         index, book = b, a
     elseif a then
         name, rank, index, book = a.name, a.sub, a.index, a.book
     end
     if not name then return nil end
     if book == "pet" then return strlower(name), nil, true end
-    local top = GetSpellName(index + 1, book) ~= name and topKey(name) or nil
+    local top = (GetSpellBookItemName or GetSpellName)(index + 1, book) ~= name and topKey(name) or nil
     return exactKey(name, rank), top, false
 end
 
@@ -321,7 +321,7 @@ local function dropTargets(index, book)
     if addon.ForEachExtrabarButton then
         addon.ForEachExtrabarButton(function(button) add(button:GetParent()) end)
     end
-    local name = GetSpellName(index, book)
+    local name = (GetSpellBookItemName or GetSpellName)(index, book)
     if name and isTotem(name) then add(MultiCastActionBarFrame) end
     return targets
 end

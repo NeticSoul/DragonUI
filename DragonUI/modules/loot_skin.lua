@@ -579,16 +579,27 @@ local function StripVanillaArt(frame)
         local kind = region:GetObjectType()
         if kind == "Texture" then
             local path = region:GetTexture()
-            if type(path) == "string" and path:lower():find("ui%-lootpanel") then
+            if type(path) == "string" and (path:lower():find("ui%-lootpanel") or path:lower():find("framegeneral") or path:lower():find("ui%-background")) then
                 HideVanilla(region)
             end
-        elseif kind == "FontString" and region:GetText() == ITEMS then
+        elseif kind == "FontString" and (region:GetText() == ITEMS or region == _G.LootFrameTitleText) then
             HideVanilla(region)
         end
     end
 
     -- Retail's loot panel carries no portrait, and the chrome has no cutout for one.
     HideVanilla(_G.LootFramePortraitOverlay)
+    -- 5.4.8 MoP ButtonFrameTemplate chrome
+    local mopRegions = {
+        "LootFrameBg", "LootFrameTitleBg", "LootFrameTitleText", "LootFrameTopTileStreaks",
+        "LootFramePortrait", "LootFramePortraitFrame", "LootFrameInset",
+        "LootFrameTopBorder", "LootFrameTopRightCorner", "LootFrameRightBorder",
+        "LootFrameBotRightCorner", "LootFrameBtnCornerRight", "LootFrameBotLeftCorner",
+        "LootFrameBtnCornerLeft", "LootFrameLeftBorder", "LootFrameBottomBorder",
+    }
+    for _, name in ipairs(mopRegions) do
+        HideVanilla(_G[name])
+    end
 end
 
 -- ============================================================================
@@ -667,15 +678,26 @@ local flying = 0
 local closePending = false
 local RequestReflow
 local isAutoLoot = false
+local lootOpen = false
 
 local function RowTop(index)
     return -(LIST_PAD + (index - 1) * ROW_PITCH)
 end
 
 local function HidePanel()
+    for _, card in ipairs(cards) do
+        card:SetParent(panel)
+        card:Hide()
+        card:SetAlpha(1)
+        card._dragonuiExiting = nil
+        card._dragonuiDisplayIndex = nil
+    end
+    if canvas then canvas:Hide() end
+    if clip then clip:Hide() end
     panel:Hide()
     panel:SetAlpha(1)
     panel:EnableMouse(true)
+    flying = 0
     closePending = false
 end
 
@@ -713,8 +735,8 @@ local function OnExitFinished(card, button)
         button:EnableMouse(true)
         button:Hide()
     end
-    flying = flying - 1
-    if flying == 0 and closePending then
+    flying = max(0, flying - 1)
+    if flying == 0 and (closePending or not lootOpen or not (_G.LootFrame and _G.LootFrame:IsShown())) then
         Tween(0, CLOSE_FADE_DURATION, function(progress)
             panel:SetAlpha(1 - progress)
         end, HidePanel)
@@ -727,16 +749,16 @@ end
 -- The row itself flies, never a copy, and rides in the canvas so the slide gets clipped.
 local function PlayExit(index)
     local card, button = cards[index], RowButton(index)
-    if not card then
+    if not card or card._dragonuiExiting then
         return
     end
     local displayIndex = UseAnimatedReflow() and (card._dragonuiDisplayIndex or index) or index
-    local top = RowTop(displayIndex) + CLIP_TRIM
+    local top = -VIEW_TOP + RowTop(displayIndex)
 
-    card._dragonuiExiting = UseAnimatedReflow() or nil
-    card:SetParent(canvas)
+    card._dragonuiExiting = true
+    card:SetParent(panel)
     card:ClearAllPoints()
-    card:SetPoint("TOPLEFT", canvas, "TOPLEFT", CANVAS_INSET, top)
+    card:SetPoint("TOPLEFT", panel, "TOPLEFT", ROW_INSET, top)
     card:SetAlpha(1)
     card:Show()
     -- Blizzard hid it the moment the slot cleared; it has to come back to leave with its row.
@@ -752,7 +774,7 @@ local function PlayExit(index)
     end
 
     Tween(hold + (index - 1) * EXIT_STAGGER, EXIT_DURATION, function(progress)
-        card:SetPoint("TOPLEFT", canvas, "TOPLEFT", CANVAS_INSET + EXIT_DISTANCE * progress * progress, top)
+        card:SetPoint("TOPLEFT", panel, "TOPLEFT", ROW_INSET + EXIT_DISTANCE * progress * progress, top)
         local fade = (progress * EXIT_DURATION - EXIT_FADE_DELAY) / EXIT_FADE_DURATION
         card:SetAlpha(fade > 0 and 1 - fade * fade or 1)
     end, function()
@@ -767,7 +789,7 @@ end
 local slotCache = {}
 
 local function SkinCloseButton()
-    local button = _G.LootCloseButton
+    local button = _G.LootCloseButton or _G.LootFrameCloseButton
     if not button then
         return
     end
@@ -930,7 +952,7 @@ local function StyleRow(index, ownPass)
     end
 
     local slot, quality = button.slot, button.quality
-    local isCoin = slot and LootSlotIsCoin(slot)
+    local isCoin = slot and ((LootSlotIsCoin and LootSlotIsCoin(slot)) or (GetLootSlotType and GetLootSlotType(slot) == LOOT_SLOT_MONEY))
     local color = quality and ITEM_QUALITY_COLORS[quality]
 
     PaintCard(card, quality, isCoin)
@@ -1145,7 +1167,8 @@ local function UpdateOwnRows()
     for index = VANILLA_ROWS, rowCount do
         local button = extraRows[index]
         if button then
-            if index > blizz and index <= items and (LootSlotIsItem(index) or LootSlotIsCoin(index)) then
+            local slotType = GetLootSlotType and GetLootSlotType(index)
+    if index > blizz and index <= items and ((LootSlotIsItem and LootSlotIsItem(index)) or (LootSlotIsCoin and LootSlotIsCoin(index)) or (slotType and slotType ~= LOOT_SLOT_NONE)) then
                 local texture, item, quantity, quality, locked = GetLootSlotInfo(index)
                 button.slot = index
                 button.quality = quality
@@ -1181,10 +1204,10 @@ local function OnLootFrameUpdate()
         return
     end
 
-    _G.LootFramePrev:Hide()
-    _G.LootFrameNext:Hide()
-    _G.LootFrameUpButton:Hide()
-    _G.LootFrameDownButton:Hide()
+    if _G.LootFramePrev then _G.LootFramePrev:Hide() end
+    if _G.LootFrameNext then _G.LootFrameNext:Hide() end
+    if _G.LootFrameUpButton then _G.LootFrameUpButton:Hide() end
+    if _G.LootFrameDownButton then _G.LootFrameDownButton:Hide() end
 
     UpdateOwnRows()
     for index = VANILLA_ROWS, rowCount do
@@ -1206,10 +1229,15 @@ local function ShowPanelWhenReady()
     addon:After(0, function()
         panelShowQueued = false
         local frame = _G.LootFrame
-        if IsActive() and frame and frame:IsShown() then
+        if IsActive() and lootOpen and frame and frame:IsShown() and (GetNumLootItems() or 0) > 0 then
+            if clip then clip:Show() end
+            if canvas then canvas:Show() end
             ResizeFrame(frame)
             SyncPanelLevel(frame)
             panel:Show()
+        elseif flying == 0 then
+            ResetAnimations()
+            HidePanel()
         end
     end)
 end
@@ -1225,6 +1253,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
     end
 
     if event == "LOOT_OPENED" then
+        lootOpen = true
         -- A refresh of a shown frame skips OnShow, so the last loot's fly-outs would hide the new rows.
         if _G.LootFrame:IsShown() then
             ResetAnimations()
@@ -1246,8 +1275,15 @@ events:SetScript("OnEvent", function(_, event, arg1)
             ShowPanelWhenReady()
         end
     elseif event == "LOOT_CLOSED" then
+        lootOpen = false
         isAutoLoot = false
         wipe(slotCache)
+        if flying > 0 and panel and panel:IsShown() then
+            closePending = true
+        else
+            ResetAnimations()
+            HidePanel()
+        end
     elseif event == "LOOT_SLOT_CLEARED" and _G.LootFrame:IsShown() then
         local index = slotCache[arg1]
         if not index then
@@ -1264,8 +1300,23 @@ events:SetScript("OnEvent", function(_, event, arg1)
         end
 
         if isAutoLoot then
-            PlayExit(index)
-        elseif not button:IsShown() then
+            -- 5.4.8 auto-loot can clear slots on the same frame before ShowPanelWhenReady runs.
+            if panel and not panel:IsShown() and lootOpen then
+                if clip then clip:Show() end
+                if canvas then canvas:Show() end
+                ResizeFrame(_G.LootFrame)
+                SyncPanelLevel(_G.LootFrame)
+                panel:Show()
+            end
+            if panel and panel:IsShown() then
+                PlayExit(index)
+                if not lootOpen then
+                    closePending = true
+                end
+            else
+                card:Hide()
+            end
+        elseif not button or not button:IsShown() then
             card:Hide()
         end
         if UseAnimatedReflow() then
@@ -1292,6 +1343,8 @@ local function InstallHooks(frame)
         if UseAnimatedReflow() then
             panel:Hide()
         else
+            if clip then clip:Show() end
+            if canvas then canvas:Show() end
             panel:Show()
             ResizeFrame(self)
         end
@@ -1318,13 +1371,14 @@ local function InstallHooks(frame)
         if not IsActive() then
             return
         end
-        if flying > 0 then
+        lootOpen = false
+        if flying > 0 and panel and panel:IsShown() then
             closePending = true
-            -- Rows still holding must not eat the click on the next corpse; its LOOT_OPENED resets them.
             if AutoLootHold() > 0 then
                 panel:EnableMouse(false)
             end
         else
+            ResetAnimations()
             HidePanel()
         end
     end)
@@ -1383,6 +1437,8 @@ function LootSkinModule:Apply()
         if UseAnimatedReflow() then
             ShowPanelWhenReady()
         else
+            if clip then clip:Show() end
+            if canvas then canvas:Show() end
             panel:Show()
         end
     end
@@ -1456,6 +1512,8 @@ function LootSkinModule:RefreshSettings()
             panel:Hide()
             ShowPanelWhenReady()
         else
+            if clip then clip:Show() end
+            if canvas then canvas:Show() end
             ResizeFrame(frame)
             panel:Show()
         end

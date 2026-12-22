@@ -58,7 +58,7 @@ local function spellBookIds()
     local found = {}
     local i = 1
     while true do
-        local name = GetSpellName(i, BOOKTYPE_SPELL)
+        local name = (GetSpellBookItemName or GetSpellName)(i, BOOKTYPE_SPELL)
         if not name then break end
         local link = GetSpellLink(i, BOOKTYPE_SPELL)
         local id = link and tonumber(link:match("spell:(%d+)"))
@@ -73,7 +73,7 @@ function Prof.SpellSlot(name)
     local slot
     local i = 1
     while true do
-        local found = GetSpellName(i, BOOKTYPE_SPELL)
+        local found = (GetSpellBookItemName or GetSpellName)(i, BOOKTYPE_SPELL)
         if not found then break end
         if found == name then slot = i end
         i = i + 1
@@ -84,14 +84,14 @@ end
 -- Puts a spell on the cursor the way SpellButton_OnDrag does, so it can go on an action bar.
 function Prof.PickupSpell(name)
     local slot = name and Prof.SpellSlot(name)
-    if slot then PickupSpell(slot, BOOKTYPE_SPELL) end
+    if slot then (PickupSpellBookItem or PickupSpell)(slot, BOOKTYPE_SPELL) end
 end
 
 -- Expanding a collapsed skill header shows its lines; it is folded back right after reading.
 local function skillLines()
     local lines, refold = {}, {}
     local i = 1
-    while i <= GetNumSkillLines() do
+    while i <= (GetNumSkillLines and GetNumSkillLines() or 0) do
         local headerName, isHeader, isExpanded = GetSkillLineInfo(i)
         if isHeader and not isExpanded then
             ExpandSkillHeader(i)
@@ -104,7 +104,7 @@ local function skillLines()
     -- Our own expand/collapse fires SKILL_LINES_CHANGED next frame; listeners skip that echo.
     if #refold > 0 then Prof.echoUntil = GetTime() + 1 end
     for n = #refold, 1, -1 do
-        for j = 1, GetNumSkillLines() do
+        for j = 1, (GetNumSkillLines and GetNumSkillLines() or 0) do
             local name, isHeader = GetSkillLineInfo(j)
             if isHeader and name == refold[n] then
                 CollapseSkillHeader(j)
@@ -283,7 +283,7 @@ end
 -- Skill index for AbandonSkill as the list stands now; a collapsed header is opened and left open.
 function Prof.SkillIndex(skillName)
     local i = 1
-    while i <= GetNumSkillLines() do
+    while i <= (GetNumSkillLines and GetNumSkillLines() or 0) do
         local name, isHeader, isExpanded = GetSkillLineInfo(i)
         if isHeader and not isExpanded then ExpandSkillHeader(i) end
         if not isHeader and name == skillName then return i end

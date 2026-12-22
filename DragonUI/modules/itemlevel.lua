@@ -959,7 +959,7 @@ end
 local function ApplyTooltipCVar()
     local config = GetModuleConfig()
     if config and config.tooltip_cvar and IsModuleEnabled() then
-        SetCVar("showItemLevel", 1)
+        if GetCVar("showItemLevel") ~= nil then pcall(SetCVar, "showItemLevel", 1) end
     end
 end
 

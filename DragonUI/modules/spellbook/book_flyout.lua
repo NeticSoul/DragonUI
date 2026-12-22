@@ -180,7 +180,7 @@ local function rungEnter(rung)
     if not rung.rank then return end
     Book.MarkBars(rung.rank, rung)
     tip:SetOwner(rung, "ANCHOR_LEFT")
-    tip:SetSpell(rung.rank.index, "spell")
+    if tip.SetSpellBookItem then tip:SetSpellBookItem(rung.rank.index, "spell") else tip:SetSpell(rung.rank.index, "spell") end
     tip:Show()
 end
 

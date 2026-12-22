@@ -66,26 +66,51 @@ local SECTIONS = {
         return { { HONORABLE_KILLS, num(hk) }, { HONOR_HIGHEST_RANK, highestRankName() } }
     end },
     { key = "points", title = CURRENCY or "Currency", rows = function()
+        local honor = GetHonorCurrency and GetHonorCurrency() or (GetCurrencyInfo and select(2, GetCurrencyInfo(392))) or 0
+        local arena = GetArenaCurrency and GetArenaCurrency() or (GetCurrencyInfo and select(2, GetCurrencyInfo(390))) or 0
+        local honorLabel = HONOR_POINTS or (GetCurrencyInfo and select(1, GetCurrencyInfo(392))) or "Honor"
+        local arenaLabel = (GetArenaCurrency and ARENA_POINTS) or (GetCurrencyInfo and select(1, GetCurrencyInfo(390))) or ARENA_POINTS or "Conquest"
         return {
-            { HONOR_POINTS, num(GetHonorCurrency and GetHonorCurrency()) },
-            { ARENA_POINTS, num(GetArenaCurrency and GetArenaCurrency()) },
+            { honorLabel, num(honor) },
+            { arenaLabel, num(arena) },
         }
     end },
-    { key = "arena", title = ARENA_TEAM, rows = function()
+    { key = "arena", title = ARENA_TEAM or ARENA or "Arena", rows = function()
         local out = {}
-        for i = 1, (MAX_ARENA_TEAMS or 3) do
-            local name, size, rating, weekPlayed, weekWins = GetArenaTeam(i)
-            if name then
-                out[#out + 1] = {
-                    string.format("%dv%d  %s", size or 0, size or 0, name), num(rating),
-                }
-                out[#out + 1] = {
-                    "   " .. ARENA_THIS_WEEK,
-                    string.format("%d - %d", weekWins or 0, (weekPlayed or 0) - (weekWins or 0)),
-                }
+        if GetArenaTeam then
+            for i = 1, (MAX_ARENA_TEAMS or 3) do
+                local name, size, rating, weekPlayed, weekWins = GetArenaTeam(i)
+                if name then
+                    out[#out + 1] = {
+                        string.format("%dv%d  %s", size or 0, size or 0, name), num(rating),
+                    }
+                    out[#out + 1] = {
+                        "   " .. (ARENA_THIS_WEEK or "This Week"),
+                        string.format("%d - %d", weekWins or 0, (weekPlayed or 0) - (weekWins or 0)),
+                    }
+                end
+            end
+        elseif GetPersonalRatedInfo then
+            local brackets = {
+                { 1, "2v2" },
+                { 2, "3v3" },
+                { 3, "5v5" },
+                { 4, PVP_RATED_BATTLEGROUND or "RBG" },
+            }
+            for _, b in ipairs(brackets) do
+                local rating, _, _, seasonPlayed, _, weekPlayed, weekWins = GetPersonalRatedInfo(b[1])
+                if rating and (rating > 0 or (seasonPlayed and seasonPlayed > 0)) then
+                    out[#out + 1] = { b[2], num(rating) }
+                    if weekPlayed and weekPlayed > 0 then
+                        out[#out + 1] = {
+                            "   " .. (ARENA_THIS_WEEK or "This Week"),
+                            string.format("%d - %d", weekWins or 0, (weekPlayed or 0) - (weekWins or 0)),
+                        }
+                    end
+                end
             end
         end
-        if #out == 0 then out[1] = { ARENA_TEAM, NONE or "None" } end
+        if #out == 0 then out[1] = { ARENA_TEAM or ARENA or "Arena", NONE or "None" } end
         return out
     end },
 }
@@ -320,9 +345,11 @@ end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_PVP_KILLS_CHANGED")
-events:RegisterEvent("PLAYER_PVP_RANK_CHANGED")
-events:RegisterEvent("HONOR_CURRENCY_UPDATE")
-events:RegisterEvent("ARENA_TEAM_UPDATE")
+pcall(events.RegisterEvent, events, "PLAYER_PVP_RANK_CHANGED")
+pcall(events.RegisterEvent, events, "HONOR_CURRENCY_UPDATE")
+pcall(events.RegisterEvent, events, "ARENA_TEAM_UPDATE")
+pcall(events.RegisterEvent, events, "CURRENCY_DISPLAY_UPDATE")
+pcall(events.RegisterEvent, events, "PVP_RATED_STATS_UPDATE")
 events:SetScript("OnEvent", refresh)
 
 CP:RegisterBuilder("honorpane", build)

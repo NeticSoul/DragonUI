@@ -108,7 +108,20 @@ end
 ]]
 
 -- Blizzard's secure drag handler picks up, so it works in combat; pet indices may shift then.
-local DRAG = [[
+local IS_MOP = select(4, GetBuildInfo()) >= 50000
+local DRAG = IS_MOP and [[
+local root = self:GetFrameRef("root")
+local cat = root:GetAttribute("cat")
+if cat == @PET@ and PlayerInCombat() then return end
+local key = cat .. "-" .. (root:GetAttribute("page-" .. cat) or 1) .. "-" .. self:GetID()
+local index = root:GetAttribute("i-" .. key)
+if not index then return end
+if cat ~= @PET@ then
+    local spellID = root:GetAttribute("c-" .. key)
+    if spellID then return "spell", spellID end
+end
+return "spell", index, root:GetAttribute("b-" .. key)
+]] or [[
 local root = self:GetFrameRef("root")
 local cat = root:GetAttribute("cat")
 if cat == @PET@ and PlayerInCombat() then return end

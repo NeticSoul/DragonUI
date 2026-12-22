@@ -90,8 +90,11 @@ end
 -- Same rule Blizzard's own talent UI uses for "which spec is active" (TalentFrame_UpdateSpecInfoCache):
 -- the tree with the most points spent wins. Ties, and a fresh character with none spent, fall to tree 1.
 local function activeTalentTab()
+    if GetSpecialization then
+        return GetSpecialization() or 1
+    end
     local best, bestPoints = 1, -1
-    for tab = 1, GetNumTalentTabs() do
+    for tab = 1, (GetNumTalentTabs and GetNumTalentTabs() or 0) do
         local _, _, pointsSpent = GetTalentTabInfo(tab)
         if pointsSpent and pointsSpent > bestPoints then
             bestPoints, best = pointsSpent, tab
@@ -286,6 +289,10 @@ local function buildStatRow(parent, name, isEven, ownerStatIndex)
 
     local value = row:CreateFontString(name .. "StatText", "ARTWORK", "GameFontHighlightSmall")
     value:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+
+    -- 5.4.8 MoP PaperDollFrame_SetLabelAndText addresses .Label and .Value directly.
+    row.Label = label
+    row.Value = value
 
     row:EnableMouse(true)
     row:SetScript("OnEnter", PaperDollStatTooltip)
@@ -951,13 +958,42 @@ local function refreshStatHighlight()
     end
 end
 
+local MOP_SECTION_STATS = {
+    PLAYERSTAT_BASE_STATS = { "STRENGTH", "AGILITY", "STAMINA", "INTELLECT", "SPIRIT", "MASTERY" },
+    PLAYERSTAT_MELEE_COMBAT = { "MELEE_DAMAGE", "MELEE_DPS", "MELEE_AP", "MELEE_ATTACKSPEED", "MELEE_CRIT", "HIT" },
+    PLAYERSTAT_RANGED_COMBAT = { "RANGED_DAMAGE", "RANGED_DPS", "RANGED_AP", "RANGED_ATTACKSPEED", "RANGED_CRIT", "HIT" },
+    PLAYERSTAT_SPELL_COMBAT = { "SPELLDAMAGE", "SPELLHEALING", "SPELL_HASTE", "SPELL_CRIT", "SPELL_HIT", "MANAREGEN" },
+    PLAYERSTAT_DEFENSES = { "ARMOR", "DODGE", "PARRY", "BLOCK", "RESILIENCE_REDUCTION", "PVP_POWER" },
+}
+
 local function refresh()
     if not pane then return end
     refreshItemLevel()
     refreshGearScore()
 
+    local updateStats = _G.UpdatePaperdollStats
+    local statInfo = _G.PAPERDOLL_STATINFO
     for _, section in ipairs(SECTIONS) do
-        UpdatePaperdollStats(section.prefix, section.index)
+        if updateStats then
+            updateStats(section.prefix, section.index)
+        elseif statInfo then
+            local stats = MOP_SECTION_STATS[section.index]
+            for i = 1, ROWS_PER_SECTION do
+                local row = _G[section.prefix .. i]
+                if row then
+                    local key = stats and stats[i]
+                    local info = key and statInfo[key]
+                    if info and info.updateFunc then
+                        row:Show()
+                        if not pcall(info.updateFunc, row, "player") then
+                            row:Hide()
+                        end
+                    else
+                        row:Hide()
+                    end
+                end
+            end
+        end
         -- Capture what Blizzard chose to hide before the re-flow overwrites visibility.
         for i = 1, ROWS_PER_SECTION do
             local row = _G[section.prefix .. i]
@@ -1031,7 +1067,8 @@ events:RegisterEvent("UNIT_ATTACK")
 events:RegisterEvent("PLAYER_DAMAGE_DONE_MODS")
 events:RegisterEvent("COMBAT_RATING_UPDATE")
 events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
-events:RegisterEvent("CHARACTER_POINTS_CHANGED")
+events:RegisterEvent("PLAYER_TALENT_UPDATE")
+pcall(events.RegisterEvent, events, "PLAYER_SPECIALIZATION_CHANGED")
 events:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
 -- Only Feral's Cat/Bear split needs this, and every other class fires it too (stances share the API).
 if select(2, UnitClass("player")) == "DRUID" then
@@ -1039,7 +1076,7 @@ if select(2, UnitClass("player")) == "DRUID" then
 end
 events:SetScript("OnEvent", function(_, event, unit)
     -- None of these three carry a unit arg, so they can't share the generic unit-check branch below.
-    if event == "CHARACTER_POINTS_CHANGED" or event == "ACTIVE_TALENT_GROUP_CHANGED"
+    if event == "PLAYER_TALENT_UPDATE" or event == "PLAYER_SPECIALIZATION_CHANGED" or event == "CHARACTER_POINTS_CHANGED" or event == "ACTIVE_TALENT_GROUP_CHANGED"
        or event == "UPDATE_SHAPESHIFT_FORM" then
         CP.ApplyStatsAutoSort()
         if pane and pane:IsVisible() then refresh() end

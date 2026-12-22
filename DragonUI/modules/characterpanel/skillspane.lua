@@ -307,7 +307,8 @@ end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("SKILL_LINES_CHANGED")
-events:RegisterEvent("CHARACTER_POINTS_CHANGED")
+events:RegisterEvent("PLAYER_TALENT_UPDATE")
+pcall(events.RegisterEvent, events, "PLAYER_SPECIALIZATION_CHANGED")
 events:SetScript("OnEvent", refresh)
 
 CP:RegisterBuilder("skillspane", build)
