@@ -204,6 +204,23 @@ local function BuildMinimapTab(scroll)
         end,
     })
 
+    C:AddToggle(basic, {
+        label = LO["Rotate"],
+        desc = LO["Rotate the minimap to follow your facing direction."],
+        getFunc = function()
+            return GetCVar("rotateMinimap") == "1"
+        end,
+        setFunc = function(value)
+            SetCVar("rotateMinimap", value and "1" or "0")
+            -- Same order as Blizzard's ToggleMiniMapRotation: the call fires DragonUI's
+            -- post-hook that shows/hides the rotation border and points the Forever ring.
+            if Minimap_UpdateRotationSetting then
+                Minimap_UpdateRotationSetting()
+            end
+            RefreshMinimap()
+        end,
+    })
+
     squareBorderDropdown = C:AddDropdown(basic, {
         label = LO["Square Border"],
         dbPath = "minimap.forever_square_border",
